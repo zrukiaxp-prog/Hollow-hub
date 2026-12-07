@@ -1,5 +1,5 @@
 --!strict
--- HollowVisualSettings 1.2: local visual quality settings.
+-- HollowVisualSettings 1.3: local visual quality settings.
 -- new() permits isolated regression tests without changing the active game camera.
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
@@ -43,8 +43,9 @@ local function new(root: Instance, getCamera: () -> Camera?, cameraChanged: RBXS
 
 	local function apply(obj: Instance, owner: Instance)
 		if not active or not obj:IsDescendantOf(owner) then return end
-		if not obj:IsA("PostEffect") then return end
-		if obj:IsA("BloomEffect") or obj:IsA("SunRaysEffect") then
+		local class = obj.ClassName
+		if class ~= "BloomEffect" and class ~= "SunRaysEffect" then return end
+		if obj:IsA("PostEffect") then
 			disableEffect(obj, owner)
 		end
 	end
