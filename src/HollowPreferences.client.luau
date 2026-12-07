@@ -11,7 +11,7 @@ local defaults = {
 local settings = table.clone(defaults)
 local current
 local generation = 0
-local styles = {"Crimson", "Obsidian", "Frost"}
+local styles = UI.styles
 local keys = {"RightShift", "LeftAlt", "Insert", "Home", "End"}
 local function notify(title, message)
     if current and not current.dead and settings.notifications then
