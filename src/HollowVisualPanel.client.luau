@@ -1,0 +1,8 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UI = require(ReplicatedStorage:WaitForChild("HollowUI"))
+local Visual = require(ReplicatedStorage:WaitForChild("HollowVisualSettings"))
+UI:Theme("Crimson")
+local window = UI:AddWindow("Hollow Hub", "Visual Settings V1.4")
+local section = window:AddTab("Rendimiento"):AddSection("Graficos", "left")
+section:AddVisualSettings(Visual)
+section:AddLabel("Desactiva Bloom y SunRays. No altera Atmosphere.")
