@@ -144,7 +144,7 @@ end
 -- Theme/lifecycle stress: create/destroy 25 windows, GUI count must return to 0
 local mem0 = Stats:GetTotalMemoryUsageMb()
 for i = 1, 25 do
-    local w = UI.create({ style = UI.styles[(i % 3) + 1] })
+    local w = UI.create({ style = UI.styles[(i % #UI.styles) + 1] })
     local t = w:addTab("T")
     local s = t:addSection("S", "left")
     s:addToggle("a", "A", false)
@@ -168,6 +168,6 @@ MANUAL checks required (not automatable here):
  3. Keybind capture: click, press a key; Esc cancels; Backspace clears; the UI toggle key must not fire while capturing.
  4. Colour picker: drag all three bars with mouse and touch; hex field accepts rrggbb.
  5. Tooltips on hover (PC only).
- 6. Visual review of Crimson (side nav), Obsidian (top nav), Frost (side nav) for clipping and contrast.
+ 6. Visual review of Crimson (side nav), Obsidian (top nav), Frost, Void and Rukia (side nav) for clipping and contrast.
  7. Verify the window does not drift downward while dragging (3.0 risk addressed with IgnoreGuiInset = true).
 ]])
