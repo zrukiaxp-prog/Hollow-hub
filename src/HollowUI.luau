@@ -62,8 +62,9 @@ local SPRITES = {
 }
 
 local HollowUI = {
-	Version = "1.0.6",
-	_Version = "1.0.6",
+	Version = "1.0.7",
+	_Version = "1.0.7",
+	_callbackErrors = {},
 	ThemeNames = THEME_ORDER,
 	Themes = THEMES,
 	CurrentTheme = "Crimson",
@@ -102,15 +103,28 @@ local function addConnection(signal, callback)
 	return connection
 end
 
+function HollowUI.GetCallbackErrors()
+	return table.clone(HollowUI._callbackErrors)
+end
+
 local function guardedCallback(name, callback)
 	if type(callback) ~= "function" then return nil end
 	local busy = false
 	return function(...)
-		if busy or HollowUI._destroyed then return end
+		if busy or HollowUI._destroyed then return false, "Callback unavailable" end
 		busy = true
-		local ok, err = pcall(callback, ...)
+		local ok, result, detail = pcall(callback, ...)
 		busy = false
-		if not ok then warn("[HollowUI] " .. tostring(name) .. ": " .. tostring(err)) end
+		if not ok or result == false then
+			local message = tostring(not ok and result or detail or "Callback rejected value")
+			local record = "[HollowUI] " .. tostring(name) .. ": " .. message
+			local errors = HollowUI._callbackErrors
+			if #errors >= 64 then table.remove(errors, 1) end
+			errors[#errors + 1] = record
+			warn(record)
+			return false, message
+		end
+		return true, result
 	end
 end
 
@@ -406,7 +420,10 @@ HollowUI.Destroy = function()
 	local captureInfo = HollowUI._captureInfo
 	if captureInfo and captureInfo.cancel then captureInfo.cancel() end
 	HollowUI._captureInfo = nil
-	for _, cleanup in ipairs(cleanupTasks) do cleanup() end
+	for _, cleanup in ipairs(cleanupTasks) do
+		local ok, err = pcall(cleanup)
+		if not ok then warn("[HollowUI] Cleanup: " .. tostring(err)) end
+	end
 	table.clear(cleanupTasks)
 	for _, connection in ipairs(HollowUI._connections) do
 		pcall(function()
@@ -1220,7 +1237,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 				return buttonObject
 			end
 
-			function section:AddToggle(name, defaultValue, callback)
+			function section:AddToggle(name, defaultValue, callback, options)
 				callback = guardedCallback(name, callback)
 				if not Section then
 					return nil
@@ -1288,8 +1305,8 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 				})
 
 				local toggleObject = {}
-				function toggleObject:Value(value, fire)
-					state = value == true
+				local function renderToggle()
+					if HollowUI._destroyed or not row.Parent then return end
 					switchEntry.Role = state and "Accent" or "Input"
 					applyThemeEntry(switchEntry)
 					tween(knob, 0.16, {
@@ -1298,9 +1315,21 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					tween(label, 0.1, {
 						TextTransparency = state and 0 or 0.3,
 					})
+				end
+				function toggleObject:Value(value, fire)
+					if HollowUI._destroyed then return false end
+					local previous = state
+					state = value == true
+					renderToggle()
 					if fire ~= false and type(callback) == "function" then
-						callback(state)
+						local ok, err = callback(state)
+						if not ok then
+							state = previous
+							renderToggle()
+							return false, err
+						end
 					end
+					return true
 				end
 				function toggleObject:Get()
 					return state
@@ -1315,29 +1344,44 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					toggleObject:Value(not state, true)
 				end)
 				tween(label, 0, { TextTransparency = state and 0 or 0.3 })
-				if type(callback) == "function" then
-					callback(state)
+				-- Legacy callers still receive the initial value by default.
+				if type(callback) == "function" and not (type(options) == "table" and options.fireInitial == false) then
+					local ok = callback(state)
+					if not ok then
+						state = false
+						renderToggle()
+					end
 				end
 				return toggleObject
 			end
 
 			-- Optional binding for a local visual-settings controller.
-			function section:AddVisualSettings(visual)
+			function section:AddVisualSettings(visual, options)
 				assert(type(visual) == "table" and type(visual.SetEnabled) == "function"
 					and type(visual.IsEnabled) == "function" and type(visual.Destroy) == "function",
 					"AddVisualSettings requires a visual settings controller")
+				options = type(options) == "table" and options or {}
 				local toggle
 				toggle = self:AddToggle("Anti-Lag", visual:IsEnabled(), function(enabled)
-					local ok, err = pcall(function()
-						visual:SetEnabled(enabled)
-					end)
-					if not ok then
-						warn("[HollowUI] Anti-Lag: " .. tostring(err))
+					visual:SetEnabled(enabled)
+					local actual = visual:IsEnabled()
+					if actual ~= enabled then
+						return false, "Visual controller rejected the requested state"
 					end
-					if toggle then
-						toggle:Value(visual:IsEnabled(), false)
+					if type(options.onChanged) == "function" then
+						local ok, result, detail = pcall(options.onChanged, actual)
+						if not ok or result == false then
+							visual:SetEnabled(not enabled)
+							return false, not ok and result or detail
+						end
 					end
-				end)
+				end, { fireInitial = false })
+				function toggle:Sync()
+					return self:Value(visual:IsEnabled(), false)
+				end
+				if type(options.initialValue) == "boolean" then
+					toggle:Value(options.initialValue, true)
+				end
 				cleanupTasks[#cleanupTasks + 1] = function()
 					local ok, err = pcall(function() visual:Destroy() end)
 					if not ok then warn("[HollowUI] Anti-Lag cleanup: " .. tostring(err)) end
@@ -1670,8 +1714,12 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 				return dropdownObject
 			end
 
-			function section:AddKeybind(name, defaultKey, callback)
+			function section:AddKeybind(name, defaultKey, callback, options)
 				callback = guardedCallback(name, callback)
+				local onChanged = callback
+				if type(options) == "table" and type(options.onChanged) == "function" then
+					onChanged = guardedCallback(name .. " (key changed)", options.onChanged)
+				end
 				if not Section then
 					return nil
 				end
@@ -1737,8 +1785,8 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					if typeof(key) == "EnumItem" then
 						currentKey = key
 						renderKeybind()
-						if fire ~= false and type(callback) == "function" then
-							callback(key)
+						if fire ~= false and type(onChanged) == "function" then
+							onChanged(key)
 						end
 					end
 				end
@@ -1785,8 +1833,8 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 						info.cancel()
 						currentKey = key
 						renderKeybind()
-						if type(callback) == "function" then
-							callback(key)
+						if type(onChanged) == "function" then
+							onChanged(key)
 						end
 					end)
 					info.connection = connection
