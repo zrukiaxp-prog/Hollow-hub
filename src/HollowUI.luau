@@ -1,6 +1,7 @@
 -- HollowUI.luau
--- Hollow Hub | standalone Roblox UI ModuleScript.
--- Generic controls and callbacks for authorized experiences; no game-specific actions.
+-- Standalone UI ModuleScript for authorized Roblox experiences:
+-- Theme, AddWindow, AddTab, AddSection, AddToggle, AddSlider, AddDropdown,
+-- AddKeybind, AddButton, AddLabel y Notification.
 
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -8,77 +9,67 @@ local Players = game:GetService("Players")
 
 local THEMES = {
 	Crimson = {
-		Window = Color3.fromRGB(12, 8, 10),
-		Sidebar = Color3.fromRGB(18, 10, 13),
-		Panel = Color3.fromRGB(28, 18, 22),
-		Input = Color3.fromRGB(22, 15, 18),
-		Accent = Color3.fromRGB(220, 20, 45),
-		AccentSoft = Color3.fromRGB(95, 16, 30),
-		Text = Color3.fromRGB(255, 240, 243),
-		SubText = Color3.fromRGB(175, 150, 158),
+		Window = Color3.fromRGB(12, 8, 10), Sidebar = Color3.fromRGB(18, 10, 13),
+		Panel = Color3.fromRGB(28, 18, 22), Input = Color3.fromRGB(22, 15, 18),
+		Accent = Color3.fromRGB(220, 20, 45), AccentSoft = Color3.fromRGB(95, 16, 30),
+		Text = Color3.fromRGB(255, 240, 243), SubText = Color3.fromRGB(175, 150, 158),
 		Stroke = Color3.fromRGB(110, 30, 44),
 	},
 	Obsidian = {
-		Window = Color3.fromRGB(8, 8, 10),
-		Sidebar = Color3.fromRGB(13, 13, 17),
-		Panel = Color3.fromRGB(22, 22, 28),
-		Input = Color3.fromRGB(17, 17, 22),
-		Accent = Color3.fromRGB(170, 35, 55),
-		AccentSoft = Color3.fromRGB(62, 18, 28),
-		Text = Color3.fromRGB(240, 240, 245),
-		SubText = Color3.fromRGB(155, 155, 170),
+		Window = Color3.fromRGB(8, 8, 10), Sidebar = Color3.fromRGB(13, 13, 17),
+		Panel = Color3.fromRGB(22, 22, 28), Input = Color3.fromRGB(17, 17, 22),
+		Accent = Color3.fromRGB(170, 35, 55), AccentSoft = Color3.fromRGB(62, 18, 28),
+		Text = Color3.fromRGB(240, 240, 245), SubText = Color3.fromRGB(155, 155, 170),
 		Stroke = Color3.fromRGB(70, 70, 85),
 	},
 	Frost = {
-		Window = Color3.fromRGB(9, 13, 18),
-		Sidebar = Color3.fromRGB(13, 20, 28),
-		Panel = Color3.fromRGB(22, 34, 45),
-		Input = Color3.fromRGB(17, 27, 37),
-		Accent = Color3.fromRGB(70, 180, 235),
-		AccentSoft = Color3.fromRGB(25, 75, 105),
-		Text = Color3.fromRGB(238, 249, 255),
-		SubText = Color3.fromRGB(155, 188, 210),
+		Window = Color3.fromRGB(9, 13, 18), Sidebar = Color3.fromRGB(13, 20, 28),
+		Panel = Color3.fromRGB(22, 34, 45), Input = Color3.fromRGB(17, 27, 37),
+		Accent = Color3.fromRGB(70, 180, 235), AccentSoft = Color3.fromRGB(25, 75, 105),
+		Text = Color3.fromRGB(238, 249, 255), SubText = Color3.fromRGB(155, 188, 210),
 		Stroke = Color3.fromRGB(55, 105, 135),
 	},
 	Void = {
-		Window = Color3.fromRGB(5, 5, 9),
-		Sidebar = Color3.fromRGB(8, 7, 14),
-		Panel = Color3.fromRGB(16, 14, 25),
-		Input = Color3.fromRGB(11, 10, 19),
-		Accent = Color3.fromRGB(135, 70, 255),
-		AccentSoft = Color3.fromRGB(55, 30, 100),
-		Text = Color3.fromRGB(243, 240, 255),
-		SubText = Color3.fromRGB(165, 155, 195),
+		Window = Color3.fromRGB(5, 5, 9), Sidebar = Color3.fromRGB(8, 7, 14),
+		Panel = Color3.fromRGB(16, 14, 25), Input = Color3.fromRGB(11, 10, 19),
+		Accent = Color3.fromRGB(135, 70, 255), AccentSoft = Color3.fromRGB(55, 30, 100),
+		Text = Color3.fromRGB(243, 240, 255), SubText = Color3.fromRGB(165, 155, 195),
 		Stroke = Color3.fromRGB(75, 55, 125),
 	},
 	Rukia = {
-		Window = Color3.fromRGB(14, 7, 11),
-		Sidebar = Color3.fromRGB(24, 10, 18),
-		Panel = Color3.fromRGB(38, 18, 29),
-		Input = Color3.fromRGB(27, 13, 21),
-		Accent = Color3.fromRGB(255, 45, 95),
-		AccentSoft = Color3.fromRGB(125, 25, 55),
-		Text = Color3.fromRGB(255, 245, 248),
-		SubText = Color3.fromRGB(210, 170, 185),
+		Window = Color3.fromRGB(14, 7, 11), Sidebar = Color3.fromRGB(24, 10, 18),
+		Panel = Color3.fromRGB(38, 18, 29), Input = Color3.fromRGB(27, 13, 21),
+		Accent = Color3.fromRGB(255, 45, 95), AccentSoft = Color3.fromRGB(125, 25, 55),
+		Text = Color3.fromRGB(255, 245, 248), SubText = Color3.fromRGB(210, 170, 185),
 		Stroke = Color3.fromRGB(145, 45, 80),
 	},
 }
 
 local THEME_ORDER = { "Crimson", "Obsidian", "Frost", "Void", "Rukia" }
 local themeByLower = {}
-for _, name in ipairs(THEME_ORDER) do
-	themeByLower[string.lower(name)] = name
+for _, themeName in ipairs(THEME_ORDER) do
+	themeByLower[string.lower(themeName)] = themeName
 end
+-- Alternative theme names accepted by Theme().
+local LEGACY_THEMES = {
+	white = "Crimson", light = "Crimson", branco = "Crimson",
+	original = "Crimson", dark = "Obsidian", nightly = "Void",
+}
+
+local SPRITES = {
+	ads = { 205, 565 }, list = { 485, 205 }, folder = { 805, 45 },
+	earth = { 604, 324 }, locked = { 524, 644 }, home = { 964, 205 },
+}
 
 local HollowUI = {
-	Version = "1.0.2",
+	Version = "1.0.3",
+	_Version = "1.0.3",
 	ThemeNames = THEME_ORDER,
 	Themes = THEMES,
 	CurrentTheme = "Crimson",
 	ToggleKey = Enum.KeyCode.RightControl,
-	-- Set with HollowUI:SetRukiaImage("rbxassetid://...").
 	RukiaImage = "",
-	_capture = nil,
+	_captureInfo = nil,
 	_destroyed = false,
 	_connections = {},
 	controls = {},
@@ -93,36 +84,37 @@ local main = nil
 local sidebar = nil
 local bodyFrame = nil
 local notifyHolder = nil
-local window = nil
+local windowObj = nil
 local currentTab = nil
 local minimized = false
-local savedWindowSize = nil
+local savedSize = nil
 local searchText = ""
-local restoreButton = nil
-local captureCancel = nil
+local notifyCount = 0
 
 local function addConnection(signal, callback)
 	if not signal or not signal.Connect then
 		return nil
 	end
 	local connection = signal:Connect(callback)
-	for i = #HollowUI._connections, 1, -1 do
-		if not HollowUI._connections[i].Connected then table.remove(HollowUI._connections, i) end
-	end
 	HollowUI._connections[#HollowUI._connections + 1] = connection
 	return connection
 end
 
 local function make(className, props, parent)
 	local object = Instance.new(className)
-	for key, value in pairs(props or {}) do
-		if key ~= "Parent" then
-			object[key] = value
+	local finalParent = parent
+	if props then
+		for key, value in pairs(props) do
+			if key ~= "Parent" then
+				object[key] = value
+			end
+		end
+		if not finalParent then
+			finalParent = props.Parent
 		end
 	end
-	local destination = parent or (props and props.Parent)
-	if destination then
-		object.Parent = destination
+	if finalParent then
+		object.Parent = finalParent
 	end
 	return object
 end
@@ -130,12 +122,14 @@ end
 local function tween(object, duration, goal)
 	local created = TweenService:Create(
 		object,
-		TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0),
+		TweenInfo.new(duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 		goal
 	)
 	created:Play()
-	created.Completed:Connect(function()
-		created:Destroy()
+	task.delay(duration + 0.05, function()
+		pcall(function()
+			created:Destroy()
+		end)
 	end)
 	return created
 end
@@ -162,6 +156,9 @@ local function pruneThemeRegistry()
 end
 
 local function mark(object, role, property)
+	if not object then
+		return nil
+	end
 	local entry = { Object = object, Role = role, Property = property }
 	HollowUI._themeRegistry[#HollowUI._themeRegistry + 1] = entry
 	applyThemeEntry(entry)
@@ -175,7 +172,40 @@ local function applyTheme()
 	end
 end
 
-function HollowUI.SetTheme(a, b)
+local function setIcon(image, icon)
+	if type(icon) ~= "string" or icon == "" then
+		image.Visible = false
+		return
+	end
+	image.Visible = true
+	if string.find(icon, "^rbxassetid://") then
+		image.Image = icon
+		image.ImageRectOffset = Vector2.zero
+		image.ImageRectSize = Vector2.zero
+		return
+	end
+	local key = string.lower(icon)
+	local rect = SPRITES[key]
+	if rect then
+		image.Image = "rbxassetid://3926305904"
+		image.ImageRectOffset = Vector2.new(rect[1], rect[2])
+		image.ImageRectSize = Vector2.new(35, 35)
+	elseif key == "mouse" then
+		image.Image = "rbxassetid://3515393063"
+		image.ImageRectOffset = Vector2.zero
+		image.ImageRectSize = Vector2.zero
+	elseif key == "user" then
+		image.Image = "rbxassetid://10494577250"
+		image.ImageRectOffset = Vector2.zero
+		image.ImageRectSize = Vector2.zero
+	else
+		image.Image = icon
+		image.ImageRectOffset = Vector2.zero
+		image.ImageRectSize = Vector2.zero
+	end
+end
+
+HollowUI.Theme = function(a, b)
 	local name = a
 	if type(a) == "table" then
 		name = b
@@ -183,7 +213,8 @@ function HollowUI.SetTheme(a, b)
 	if type(name) ~= "string" then
 		return false
 	end
-	local canonical = themeByLower[string.lower(name)]
+	local key = string.lower(name)
+	local canonical = themeByLower[key] or LEGACY_THEMES[key]
 	if not canonical then
 		warn("[Hollow Hub] Unknown theme: " .. tostring(name))
 		return false
@@ -192,12 +223,9 @@ function HollowUI.SetTheme(a, b)
 	applyTheme()
 	return true
 end
+HollowUI.SetTheme = HollowUI.Theme
 
-function HollowUI.Theme(a, b)
-	return HollowUI.SetTheme(a, b)
-end
-
-function HollowUI.SetRukiaImage(a, b)
+HollowUI.SetRukiaImage = function(a, b)
 	local id = a
 	if type(a) == "table" then
 		id = b
@@ -212,19 +240,19 @@ function HollowUI.SetRukiaImage(a, b)
 	return HollowUI.RukiaImage
 end
 
-function HollowUI.SetToggleKey(a, b)
+HollowUI.SetToggleKey = function(a, b)
 	local key = a
 	if type(a) == "table" then
 		key = b
 	end
-	if typeof(key) == "EnumItem" and key.EnumType == Enum.KeyCode and key ~= Enum.KeyCode.Unknown then
+	if typeof(key) == "EnumItem" then
 		HollowUI.ToggleKey = key
 		return true
 	end
 	return false
 end
 
-local function notifyImpl(title, content, duration)
+local function notifyImpl(kind, title, content, duration)
 	if not notifyHolder or not notifyHolder.Parent then
 		return
 	end
@@ -233,6 +261,7 @@ local function notifyImpl(title, content, duration)
 	if duration <= 0 then
 		duration = 3
 	end
+	notifyCount = notifyCount + 1
 
 	local frame = make("Frame", {
 		Name = "Notification",
@@ -240,25 +269,45 @@ local function notifyImpl(title, content, duration)
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
+		LayoutOrder = notifyCount,
+		ZIndex = 20,
 		Parent = notifyHolder,
-	})
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 2)
-	layout.Parent = frame
-	make("UIPadding", {
-		PaddingTop = UDim.new(0, 8),
-		PaddingBottom = UDim.new(0, 8),
-		PaddingLeft = UDim.new(0, 10),
-		PaddingRight = UDim.new(0, 10),
-		Parent = frame,
 	})
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 7)
 	corner.Parent = frame
-	local stroke = make("UIStroke", { Thickness = 1, Parent = frame })
-	mark(stroke, "Stroke", "Color")
 	mark(frame, "Panel", "BackgroundColor3")
+
+	local strip = make("Frame", {
+		Name = "Strip",
+		Size = UDim2.new(0, 4, 1, 0),
+		BorderSizePixel = 0,
+		ZIndex = 21,
+		Parent = frame,
+	})
+	local kindKey = string.lower(tostring(kind or "info"))
+	if kindKey == "error" then
+		strip.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+	elseif kindKey == "success" then
+		strip.BackgroundColor3 = Color3.fromRGB(80, 205, 125)
+	elseif kindKey == "warning" or kindKey == "warn" then
+		strip.BackgroundColor3 = Color3.fromRGB(255, 185, 60)
+	else
+		mark(strip, "Accent", "BackgroundColor3")
+	end
+	local stripCorner = Instance.new("UICorner")
+	stripCorner.CornerRadius = UDim.new(0, 2)
+	stripCorner.Parent = strip
+
+	local padding = make("UIPadding", { Parent = frame })
+	padding.PaddingTop = UDim.new(0, 8)
+	padding.PaddingBottom = UDim.new(0, 8)
+	padding.PaddingLeft = UDim.new(0, 12)
+	padding.PaddingRight = UDim.new(0, 10)
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 2)
+	layout.Parent = frame
 
 	local titleLabel = make("TextLabel", {
 		Name = "Title",
@@ -272,6 +321,7 @@ local function notifyImpl(title, content, duration)
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTransparency = 1,
+		ZIndex = 21,
 		Parent = frame,
 	})
 	mark(titleLabel, "Text", "TextColor3")
@@ -287,6 +337,7 @@ local function notifyImpl(title, content, duration)
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTransparency = 1,
+		ZIndex = 21,
 		Parent = frame,
 	})
 	mark(contentLabel, "SubText", "TextColor3")
@@ -301,33 +352,45 @@ local function notifyImpl(title, content, duration)
 	end)
 end
 
-function HollowUI.Notify(a, b, c, d)
-	if type(a) == "table" and (a == HollowUI or a.Version == HollowUI.Version) then
-		notifyImpl(b, c, d)
+
+HollowUI.Notify = function(a, b, c, d)
+	if type(a) == "table" then
+		notifyImpl("info", b, c, d)
 	else
-		notifyImpl(a, b, c)
+		notifyImpl("info", a, b, c)
 	end
 end
 
 function HollowUI.Notification()
-	return {
-		Notify = function(_, _, title, content, duration)
-			notifyImpl(title, content, duration)
-		end,
-	}
+	local notificationObject = {}
+	function notificationObject:Notify(kind, title, content, duration)
+		local actualKind = kind
+		local actualTitle = title
+		local actualContent = content
+		local actualDuration = duration
+		if type(kind) == "string" and title ~= nil and content == nil then
+			actualKind = "info"
+			actualTitle = kind
+			actualContent = title
+			actualDuration = content
+		end
+		notifyImpl(actualKind, actualTitle, actualContent, actualDuration)
+	end
+	return notificationObject
 end
 
-function HollowUI.Destroy()
+HollowUI.Destroy = function()
 	if HollowUI._destroyed then
 		return
 	end
 	HollowUI._destroyed = true
-	if HollowUI._capture then
+	local captureInfo = HollowUI._captureInfo
+	if captureInfo and captureInfo.connection then
 		pcall(function()
-			HollowUI._capture:Disconnect()
+			captureInfo.connection:Disconnect()
 		end)
-		HollowUI._capture = nil
 	end
+	HollowUI._captureInfo = nil
 	for _, connection in ipairs(HollowUI._connections) do
 		pcall(function()
 			connection:Disconnect()
@@ -347,13 +410,12 @@ function HollowUI.Destroy()
 	sidebar = nil
 	bodyFrame = nil
 	notifyHolder = nil
-	window = nil
+	windowObj = nil
 	currentTab = nil
-	searchText = ""
-	restoreButton = nil
-	captureCancel = nil
 	minimized = false
-	savedWindowSize = nil
+	savedSize = nil
+	searchText = ""
+	notifyCount = 0
 end
 
 local function getViewportSize()
@@ -423,29 +485,46 @@ local function registerControl(sectionEntry, tabEntry, name, holder)
 	return control
 end
 
-function HollowUI:AddWindow(title, subtitle)
-	if window then
-		return window
+function HollowUI:AddWindow(title, subtitle, customSize)
+	if windowObj then
+		return windowObj
 	end
 
 	HollowUI._destroyed = false
 	local localPlayer = Players.LocalPlayer
 	while not localPlayer do
-		Players.PlayerAdded:Wait()
+		task.wait(0.1)
 		localPlayer = Players.LocalPlayer
 	end
 
 	local viewport = getViewportSize()
 	local compact = viewport.X < 620
-	local sidebarWidth = compact and 56 or 150
-	local windowWidth = math.min(700, math.max(1, viewport.X - 24))
-	local windowHeight = math.min(450, math.max(1, viewport.Y - 24))
+	local sidebarWidth = compact and 54 or 150
+	local targetSize = nil
+	if typeof(customSize) == "UDim2" then
+		targetSize = customSize
+	else
+		targetSize = UDim2.new(
+			0,
+			math.min(compact and 680 or 720, math.max(300, viewport.X - 20)),
+			0,
+			math.min(460, math.max(280, viewport.Y - 20))
+		)
+	end
+	local startSize = targetSize
+	if targetSize.X.Offset > 40 and targetSize.Y.Offset > 40 then
+		startSize = UDim2.new(
+			targetSize.X.Scale, targetSize.X.Offset * 0.92,
+			targetSize.Y.Scale, targetSize.Y.Offset * 0.92
+		)
+	end
 
 	gui = make("ScreenGui", {
 		Name = "HollowHub",
 		ResetOnSpawn = false,
 		IgnoreGuiInset = true,
 		DisplayOrder = 999,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Parent = localPlayer:WaitForChild("PlayerGui"),
 	})
 
@@ -453,7 +532,7 @@ function HollowUI:AddWindow(title, subtitle)
 		Name = "Main",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
-		Size = UDim2.fromOffset(windowWidth, windowHeight),
+		Size = startSize,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		Parent = gui,
@@ -464,11 +543,12 @@ function HollowUI:AddWindow(title, subtitle)
 	mainCorner.Parent = main
 	local mainStroke = make("UIStroke", { Thickness = 1.5, Parent = main })
 	mark(mainStroke, "Accent", "Color")
-	-- Keep initial geometry stable for immediate drag/resize.
+	if startSize ~= targetSize then
+		tween(main, 0.35, { Size = targetSize })
+	end
 
 	local header = make("Frame", {
 		Name = "Header",
-		Active = true,
 		Size = UDim2.new(1, 0, 0, 44),
 		BorderSizePixel = 0,
 		Parent = main,
@@ -477,14 +557,14 @@ function HollowUI:AddWindow(title, subtitle)
 	local headerCorner = Instance.new("UICorner")
 	headerCorner.CornerRadius = UDim.new(0, 10)
 	headerCorner.Parent = header
-	local headerBottom = make("Frame", {
-		Name = "HeaderBottomCover",
+	local headerCover = make("Frame", {
+		Name = "HeaderCover",
 		Position = UDim2.new(0, 0, 1, -10),
 		Size = UDim2.new(1, 0, 0, 10),
 		BorderSizePixel = 0,
 		Parent = header,
 	})
-	mark(headerBottom, "Panel", "BackgroundColor3")
+	mark(headerCover, "Panel", "BackgroundColor3")
 
 	local titleLabel = make("TextLabel", {
 		Name = "Title",
@@ -521,7 +601,7 @@ function HollowUI:AddWindow(title, subtitle)
 		AutoButtonColor = false,
 		BorderSizePixel = 0,
 		FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
-		Text = "–",
+		Text = "-",
 		TextSize = 16,
 		ZIndex = 5,
 		Parent = header,
@@ -540,8 +620,8 @@ function HollowUI:AddWindow(title, subtitle)
 		AutoButtonColor = false,
 		BorderSizePixel = 0,
 		FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
-		Text = "×",
-		TextSize = 16,
+		Text = "x",
+		TextSize = 14,
 		ZIndex = 5,
 		Parent = header,
 	})
@@ -562,7 +642,6 @@ function HollowUI:AddWindow(title, subtitle)
 
 	local tabList = make("Frame", {
 		Name = "Tabs",
-		Position = UDim2.new(0, 0, 0, 0),
 		Size = UDim2.new(1, 0, 1, -138),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -572,13 +651,11 @@ function HollowUI:AddWindow(title, subtitle)
 	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	tabLayout.Padding = UDim.new(0, 6)
 	tabLayout.Parent = tabList
-	make("UIPadding", {
-		PaddingTop = UDim.new(0, 8),
-		PaddingBottom = UDim.new(0, 8),
-		PaddingLeft = UDim.new(0, 8),
-		PaddingRight = UDim.new(0, 8),
-		Parent = tabList,
-	})
+	local tabPadding = make("UIPadding", { Parent = tabList })
+	tabPadding.PaddingTop = UDim.new(0, 8)
+	tabPadding.PaddingBottom = UDim.new(0, 8)
+	tabPadding.PaddingLeft = UDim.new(0, 8)
+	tabPadding.PaddingRight = UDim.new(0, 8)
 
 	local rukiaFrame = make("Frame", {
 		Name = "RukiaImageFrame",
@@ -615,7 +692,7 @@ function HollowUI:AddWindow(title, subtitle)
 		BorderSizePixel = 0,
 		FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
 		Text = compact and "" or "RUKIA KUCHIKI",
-		TextSize = compact and 10 or 11,
+		TextSize = 11,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = rukiaFrame,
 	})
@@ -637,7 +714,6 @@ function HollowUI:AddWindow(title, subtitle)
 		BorderSizePixel = 0,
 		ClearTextOnFocus = false,
 		FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular),
-		PlaceholderColor3 = THEMES[HollowUI.CurrentTheme].SubText,
 		PlaceholderText = "Search features...",
 		Text = "",
 		TextSize = 13,
@@ -648,11 +724,9 @@ function HollowUI:AddWindow(title, subtitle)
 	mark(searchBox, "Input", "BackgroundColor3")
 	mark(searchBox, "Text", "TextColor3")
 	mark(searchBox, "SubText", "PlaceholderColor3")
-	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 10),
-		PaddingRight = UDim.new(0, 10),
-		Parent = searchBox,
-	})
+	local searchPadding = make("UIPadding", { Parent = searchBox })
+	searchPadding.PaddingLeft = UDim.new(0, 10)
+	searchPadding.PaddingRight = UDim.new(0, 10)
 	local searchCorner = Instance.new("UICorner")
 	searchCorner.CornerRadius = UDim.new(0, 7)
 	searchCorner.Parent = searchBox
@@ -673,12 +747,12 @@ function HollowUI:AddWindow(title, subtitle)
 	local notifyLayout = Instance.new("UIListLayout")
 	notifyLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	notifyLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	notifyLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	notifyLayout.Padding = UDim.new(0, 6)
 	notifyLayout.Parent = notifyHolder
 
 	local resizeGrip = make("Frame", {
 		Name = "ResizeGrip",
-		Active = true,
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, 0, 1, 0),
 		Size = UDim2.new(0, 22, 0, 22),
@@ -687,7 +761,7 @@ function HollowUI:AddWindow(title, subtitle)
 		ZIndex = 8,
 		Parent = main,
 	})
-	local gripText = make("TextLabel", {
+	local gripLabel = make("TextLabel", {
 		Name = "GripText",
 		Size = UDim2.new(1, 0, 1, 0),
 		BackgroundTransparency = 1,
@@ -698,28 +772,19 @@ function HollowUI:AddWindow(title, subtitle)
 		ZIndex = 9,
 		Parent = resizeGrip,
 	})
-	mark(gripText, "SubText", "TextColor3")
+	mark(gripLabel, "SubText", "TextColor3")
 
 	addConnection(searchBox:GetPropertyChangedSignal("Text"), function()
 		applySearch(searchBox.Text)
 	end)
 
-	restoreButton = make("TextButton", {
-		Name = "RestoreMenu", Text = "Hollow Hub", FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
-		TextSize = 13, Size = UDim2.fromOffset(112, 36), Position = UDim2.fromOffset(12, 70),
-		BorderSizePixel = 0, Visible = false, Parent = gui,
-	})
-	mark(restoreButton, "AccentSoft", "BackgroundColor3")
-	mark(restoreButton, "Text", "TextColor3")
-	make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = restoreButton })
-	local function setMenuVisible(visible)
-		if main then main.Visible = visible end
-		if restoreButton then restoreButton.Visible = not visible end
-	end
-	addConnection(hideButton.Activated, function() setMenuVisible(false) end)
-	addConnection(restoreButton.Activated, function() setMenuVisible(true) end)
+	addConnection(hideButton.MouseButton1Click, function()
+		if main then
+			main.Visible = false
+		end
+	end)
 
-	addConnection(minimizeButton.Activated, function()
+	addConnection(minimizeButton.MouseButton1Click, function()
 		if not main then
 			return
 		end
@@ -727,91 +792,129 @@ function HollowUI:AddWindow(title, subtitle)
 			minimized = false
 			sidebar.Visible = true
 			bodyFrame.Visible = true
-			if savedWindowSize then
-				tween(main, 0.25, { Size = savedWindowSize })
+			if savedSize then
+				tween(main, 0.25, { Size = savedSize })
 			end
 		else
 			minimized = true
-			savedWindowSize = main.Size
+			savedSize = main.Size
 			sidebar.Visible = false
 			bodyFrame.Visible = false
-			tween(main, 0.25, { Size = UDim2.new(savedWindowSize.X.Scale, savedWindowSize.X.Offset, 0, 44) })
+			tween(main, 0.25, {
+				Size = UDim2.new(savedSize.X.Scale, savedSize.X.Offset, 0, 44),
+			})
 		end
 	end)
 
-	addConnection(UserInputService.InputBegan, function(input, processed)
-		if processed or HollowUI._destroyed or HollowUI._capture then
+	addConnection(UserInputService.InputBegan, function(input)
+		if HollowUI._destroyed or HollowUI._captureInfo then
 			return
 		end
-		if input.KeyCode == HollowUI.ToggleKey and not UserInputService:GetFocusedTextBox() then
-			if main then
-				setMenuVisible(not main.Visible)
-			end
+		if input.KeyCode == HollowUI.ToggleKey
+			and not UserInputService:GetFocusedTextBox()
+			and main then
+			main.Visible = not main.Visible
 		end
 	end)
 
-	local dragging = false
+	local draggingWindow = false
 	local dragStart = nil
-	local frameStart = nil
-	local dragInput = nil
+	local windowStart = nil
 	addConnection(header.InputBegan, function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
-			dragInput = input
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			draggingWindow = true
 			dragStart = input.Position
-			frameStart = main and main.Position or nil
+			windowStart = main and main.Position or nil
 		end
 	end)
 	addConnection(UserInputService.InputChanged, function(input)
-		if dragging and main and dragStart and frameStart then
-			if (dragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) or input == dragInput then
+		if draggingWindow and main and dragStart and windowStart then
+			if input.UserInputType == Enum.UserInputType.MouseMovement
+				or input.UserInputType == Enum.UserInputType.Touch then
 				local delta = input.Position - dragStart
-				local view = getViewportSize()
-				local half = main.AbsoluteSize / 2
-				local x = frameStart.X.Scale * view.X + frameStart.X.Offset + delta.X
-				local y = frameStart.Y.Scale * view.Y + frameStart.Y.Offset + delta.Y
-				main.Position = UDim2.fromOffset(math.clamp(x, math.min(half.X, view.X/2), math.max(view.X-half.X, view.X/2)), math.clamp(y, math.min(half.Y, view.Y/2), math.max(view.Y-half.Y, view.Y/2)))
+				main.Position = UDim2.new(
+					windowStart.X.Scale, windowStart.X.Offset + delta.X,
+					windowStart.Y.Scale, windowStart.Y.Offset + delta.Y
+				)
 			end
 		end
 	end)
 	addConnection(UserInputService.InputEnded, function(input)
-		if input == dragInput or (dragInput and dragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1) then
-			dragging = false
-			dragInput = nil
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			draggingWindow = false
 		end
 	end)
 
-	local resizing = false
+	local resizingWindow = false
 	local resizeStart = nil
 	local resizeSize = nil
 	addConnection(resizeGrip.InputBegan, function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			resizing = true
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			resizingWindow = true
 			resizeStart = input.Position
 			resizeSize = main and main.Size or nil
 		end
 	end)
 	addConnection(UserInputService.InputChanged, function(input)
-		if resizing and not minimized and main and resizeStart and resizeSize then
-			if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		if resizingWindow and main and resizeStart and resizeSize then
+			if input.UserInputType == Enum.UserInputType.MouseMovement
+				or input.UserInputType == Enum.UserInputType.Touch then
 				local delta = input.Position - resizeStart
 				local view = getViewportSize()
-				local maxW, maxH = math.max(1, view.X - 16), math.max(1, view.Y - 16)
-				local width = math.clamp(resizeSize.X.Offset + delta.X, math.min(340, maxW), maxW)
-				local height = math.clamp(resizeSize.Y.Offset + delta.Y, math.min(260, maxH), maxH)
+				local maxWidth = math.max(280, view.X - 16)
+				local maxHeight = math.max(260, view.Y - 16)
+				local width = math.clamp(
+					resizeSize.X.Offset + delta.X,
+					math.min(440, maxWidth), maxWidth
+				)
+				local height = math.clamp(
+					resizeSize.Y.Offset + delta.Y,
+					math.min(300, maxHeight), maxHeight
+				)
 				main.Size = UDim2.new(0, width, 0, height)
 			end
 		end
 	end)
 	addConnection(UserInputService.InputEnded, function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			resizing = false
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			resizingWindow = false
 		end
 	end)
 
-	window = { Name = title }
+	windowObj = { Name = title }
+	local tabLabelCount = 0
 
-	function window:AddTab(name, icon)
+	function windowObj:AddTabLabel(text)
+		tabLabelCount = tabLabelCount + 1
+		local label = make("TextLabel", {
+			Name = "TabLabel",
+			Size = UDim2.new(1, 0, 0, 22),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
+			Text = tostring(text or ""),
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTransparency = 0.3,
+			LayoutOrder = 1000 + tabLabelCount,
+			Parent = tabList,
+		})
+		mark(label, "SubText", "TextColor3")
+		local labelObject = {}
+		function labelObject:Text(newText)
+			label.Text = tostring(newText or "")
+		end
+		function labelObject:Delete()
+			label:Destroy()
+		end
+		return labelObject
+	end
+
+	function windowObj:AddTab(name, icon)
 		local tab = { Name = name }
 		local tabEntry = { Name = name, Tab = tab }
 
@@ -821,7 +924,7 @@ function HollowUI:AddWindow(title, subtitle)
 			AutoButtonColor = false,
 			BorderSizePixel = 0,
 			FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
-			Text = (compact and type(icon) == "string" and icon ~= "") and "" or tostring(name),
+			Text = compact and "" or tostring(name),
 			TextSize = 13,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			LayoutOrder = #HollowUI.tabs + 1,
@@ -832,25 +935,26 @@ function HollowUI:AddWindow(title, subtitle)
 		local buttonCorner = Instance.new("UICorner")
 		buttonCorner.CornerRadius = UDim.new(0, 7)
 		buttonCorner.Parent = button
-		make("UIPadding", {
-			PaddingLeft = UDim.new(0, type(icon) == "string" and icon ~= "" and 30 or 10),
-			PaddingRight = UDim.new(0, 8),
-			Parent = button,
-		})
+
+		local iconImage = nil
 		if type(icon) == "string" and icon ~= "" then
-			make("ImageLabel", {
+			iconImage = make("ImageLabel", {
 				Name = "Icon",
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.new(0, 8, 0.5, 0),
 				Size = UDim2.new(0, 16, 0, 16),
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
-				Image = icon,
 				ScaleType = Enum.ScaleType.Fit,
 				Parent = button,
 			})
+			setIcon(iconImage, icon)
 		end
-		addConnection(button.Activated, function()
+		local buttonPadding = make("UIPadding", { Parent = button })
+		buttonPadding.PaddingLeft = UDim.new(0, iconImage and 30 or 10)
+		buttonPadding.PaddingRight = UDim.new(0, 8)
+
+		addConnection(button.MouseButton1Click, function()
 			activateTab(tabEntry)
 		end)
 
@@ -878,7 +982,9 @@ function HollowUI:AddWindow(title, subtitle)
 			Parent = tabFrame,
 		})
 		local holderLayout = Instance.new("UIListLayout")
-		holderLayout.FillDirection = compact and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+		holderLayout.FillDirection = compact
+			and Enum.FillDirection.Vertical
+			or Enum.FillDirection.Horizontal
 		holderLayout.SortOrder = Enum.SortOrder.LayoutOrder
 		holderLayout.Padding = UDim.new(0, 8)
 		holderLayout.Parent = holder
@@ -887,7 +993,7 @@ function HollowUI:AddWindow(title, subtitle)
 		for _, sideName in ipairs({ "left", "right" }) do
 			local column = make("Frame", {
 				Name = sideName,
-				Size = compact and UDim2.new(1, 0, 0, 0) or UDim2.new(0.5, -4, 0, 0),
+				Size = UDim2.new(compact and 1 or 0.5, compact and 0 or -4, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
@@ -907,7 +1013,7 @@ function HollowUI:AddWindow(title, subtitle)
 
 		function tab:AddSection(sectionName, side)
 			local parentColumn = columns[string.lower(tostring(side or "left"))] or columns.left
-			local sectionFrame = make("Frame", {
+			local Section = make("Frame", {
 				Name = "Section",
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
@@ -915,25 +1021,23 @@ function HollowUI:AddWindow(title, subtitle)
 				LayoutOrder = #HollowUI.sections + 1,
 				Parent = parentColumn,
 			})
-			mark(sectionFrame, "Panel", "BackgroundColor3")
+			mark(Section, "Panel", "BackgroundColor3")
 			local sectionCorner = Instance.new("UICorner")
 			sectionCorner.CornerRadius = UDim.new(0, 8)
-			sectionCorner.Parent = sectionFrame
-			local sectionStroke = make("UIStroke", { Thickness = 1, Parent = sectionFrame })
+			sectionCorner.Parent = Section
+			local sectionStroke = make("UIStroke", { Thickness = 1, Parent = Section })
 			mark(sectionStroke, "Stroke", "Color")
 			local sectionLayout = Instance.new("UIListLayout")
 			sectionLayout.SortOrder = Enum.SortOrder.LayoutOrder
 			sectionLayout.Padding = UDim.new(0, 6)
-			sectionLayout.Parent = sectionFrame
-			make("UIPadding", {
-				PaddingTop = UDim.new(0, 8),
-				PaddingBottom = UDim.new(0, 8),
-				PaddingLeft = UDim.new(0, 8),
-				PaddingRight = UDim.new(0, 8),
-				Parent = sectionFrame,
-			})
+			sectionLayout.Parent = Section
+			local sectionPadding = make("UIPadding", { Parent = Section })
+			sectionPadding.PaddingTop = UDim.new(0, 8)
+			sectionPadding.PaddingBottom = UDim.new(0, 8)
+			sectionPadding.PaddingLeft = UDim.new(0, 8)
+			sectionPadding.PaddingRight = UDim.new(0, 8)
 
-			local titleText = make("TextLabel", {
+			local sectionTitle = make("TextLabel", {
 				Name = "SectionTitle",
 				Size = UDim2.new(1, 0, 0, 20),
 				BackgroundTransparency = 1,
@@ -943,9 +1047,9 @@ function HollowUI:AddWindow(title, subtitle)
 				TextSize = 13,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				LayoutOrder = 1,
-				Parent = sectionFrame,
+				Parent = Section,
 			})
-			mark(titleText, "Text", "TextColor3")
+			mark(sectionTitle, "Text", "TextColor3")
 
 			local inner = make("Frame", {
 				Name = "Controls",
@@ -954,14 +1058,14 @@ function HollowUI:AddWindow(title, subtitle)
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				LayoutOrder = 2,
-				Parent = sectionFrame,
+				Parent = Section,
 			})
 			local innerLayout = Instance.new("UIListLayout")
 			innerLayout.SortOrder = Enum.SortOrder.LayoutOrder
 			innerLayout.Padding = UDim.new(0, 5)
 			innerLayout.Parent = inner
 
-			local sectionEntry = { Frame = sectionFrame, Controls = {}, Count = 0 }
+			local sectionEntry = { Frame = Section, Controls = {}, Count = 0 }
 			HollowUI.sections[#HollowUI.sections + 1] = sectionEntry
 
 			local function newHolder(controlName)
@@ -975,10 +1079,10 @@ function HollowUI:AddWindow(title, subtitle)
 					LayoutOrder = sectionEntry.Count,
 					Parent = inner,
 				})
-				local holderControlLayout = Instance.new("UIListLayout")
-				holderControlLayout.SortOrder = Enum.SortOrder.LayoutOrder
-				holderControlLayout.Padding = UDim.new(0, 4)
-				holderControlLayout.Parent = controlHolder
+				local controlLayout = Instance.new("UIListLayout")
+				controlLayout.SortOrder = Enum.SortOrder.LayoutOrder
+				controlLayout.Padding = UDim.new(0, 4)
+				controlLayout.Parent = controlHolder
 				registerControl(sectionEntry, tabEntry, controlName, controlHolder)
 				return controlHolder
 			end
@@ -986,6 +1090,9 @@ function HollowUI:AddWindow(title, subtitle)
 			local section = { Name = sectionName }
 
 			function section:AddLabel(text)
+				if not Section then
+					return nil
+				end
 				local controlHolder = newHolder(text)
 				local label = make("TextLabel", {
 					Name = "Label",
@@ -993,25 +1100,33 @@ function HollowUI:AddWindow(title, subtitle)
 					AutomaticSize = Enum.AutomaticSize.Y,
 					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
-					FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular),
+					FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
 					Text = tostring(text or ""),
 					TextSize = 12,
 					TextWrapped = true,
 					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTransparency = 0.3,
 					Parent = controlHolder,
 				})
-				mark(label, "SubText", "TextColor3")
+				mark(label, "Text", "TextColor3")
 				local labelObject = {}
-				labelObject.Set = function(_, newText)
+				function labelObject:Text(newText)
 					label.Text = tostring(newText or "")
 				end
-				labelObject.Get = function()
-					return label.Text
+				function labelObject:Status(value)
+					if value then
+						applySearch(searchText)
+					else
+						controlHolder.Visible = false
+					end
 				end
 				return labelObject
 			end
 
 			function section:AddButton(text, callback)
+				if not Section then
+					return nil
+				end
 				local controlHolder = newHolder(text)
 				local button = make("TextButton", {
 					Name = "Button",
@@ -1025,28 +1140,40 @@ function HollowUI:AddWindow(title, subtitle)
 				})
 				mark(button, "AccentSoft", "BackgroundColor3")
 				mark(button, "Text", "TextColor3")
-				local corner = Instance.new("UICorner")
-				corner.CornerRadius = UDim.new(0, 6)
-				corner.Parent = button
-				addConnection(button.Activated, function()
+				local buttonCorner = Instance.new("UICorner")
+				buttonCorner.CornerRadius = UDim.new(0, 6)
+				buttonCorner.Parent = button
+				addConnection(button.MouseButton1Click, function()
 					if type(callback) == "function" then
 						callback()
 					end
 				end)
 				addConnection(button.MouseEnter, function()
-					tween(button, 0.15, { BackgroundColor3 = THEMES[HollowUI.CurrentTheme].Accent })
+					tween(button, 0.15, {
+						BackgroundColor3 = THEMES[HollowUI.CurrentTheme].Accent,
+					})
 				end)
 				addConnection(button.MouseLeave, function()
-					tween(button, 0.15, { BackgroundColor3 = THEMES[HollowUI.CurrentTheme].AccentSoft })
+					tween(button, 0.15, {
+						BackgroundColor3 = THEMES[HollowUI.CurrentTheme].AccentSoft,
+					})
 				end)
 				local buttonObject = {}
-				buttonObject.SetText = function(_, newText)
+				function buttonObject:Fire(...)
+					if type(callback) == "function" then
+						callback(...)
+					end
+				end
+				function buttonObject:Text(newText)
 					button.Text = tostring(newText or "")
 				end
 				return buttonObject
 			end
 
 			function section:AddToggle(name, defaultValue, callback)
+				if not Section then
+					return nil
+				end
 				local controlHolder = newHolder(name)
 				local row = make("Frame", {
 					Name = "Row",
@@ -1060,7 +1187,7 @@ function HollowUI:AddWindow(title, subtitle)
 					Size = UDim2.new(1, -52, 1, 0),
 					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
-					FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular),
+					FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
 					Text = tostring(name or ""),
 					TextSize = 13,
 					TextXAlignment = Enum.TextXAlignment.Left,
@@ -1077,7 +1204,9 @@ function HollowUI:AddWindow(title, subtitle)
 					BorderSizePixel = 0,
 					Parent = row,
 				})
-				local switchEntry = mark(switch, state and "Accent" or "Input", "BackgroundColor3")
+				local switchEntry = mark(
+					switch, state and "Accent" or "Input", "BackgroundColor3"
+				)
 				local switchCorner = Instance.new("UICorner")
 				switchCorner.CornerRadius = UDim.new(0, 10)
 				switchCorner.Parent = switch
@@ -1107,39 +1236,51 @@ function HollowUI:AddWindow(title, subtitle)
 					Parent = row,
 				})
 
-				local toggleObject = { _hollowToggle = true }
-				local function render()
+				local toggleObject = {}
+				function toggleObject:Value(value, fire)
+					state = value == true
 					switchEntry.Role = state and "Accent" or "Input"
 					applyThemeEntry(switchEntry)
-					tween(knob, 0.16, { Position = UDim2.new(0, state and 23 or 3, 0.5, 0) })
-				end
-				local function setValue(value, fire)
-					state = value == true
-					render()
-					if fire and type(callback) == "function" then
+					tween(knob, 0.16, {
+						Position = UDim2.new(0, state and 23 or 3, 0.5, 0),
+					})
+					tween(label, 0.1, {
+						TextTransparency = state and 0 or 0.3,
+					})
+					if fire ~= false and type(callback) == "function" then
 						callback(state)
 					end
 				end
-				toggleObject.Get = function()
+				function toggleObject:Get()
 					return state
 				end
-				toggleObject.Value = function(a, b, c)
-					if a == toggleObject then
-						setValue(b, c == true)
+				function toggleObject:Text(newText)
+					label.Text = tostring(newText or "")
+				end
+				function toggleObject:Status(value)
+					if value then
+						applySearch(searchText)
 					else
-						setValue(a, b == true)
+						controlHolder.Visible = false
 					end
 				end
-				addConnection(clicker.Activated, function()
-					setValue(not state, true)
+				addConnection(clicker.MouseButton1Click, function()
+					toggleObject:Value(not state, true)
 				end)
+				tween(label, 0, { TextTransparency = state and 0 or 0.3 })
+				if type(callback) == "function" then
+					callback(state)
+				end
 				return toggleObject
 			end
 
 			function section:AddSlider(name, minimum, maximum, defaultValue, callback, step)
+				if not Section then
+					return nil
+				end
 				local controlHolder = newHolder(name)
-				local minValue = tonumber(minimum) or 0
-				local maxValue = tonumber(maximum) or 1
+				local minValue = tonumber(minimum) or 1
+				local maxValue = tonumber(maximum) or 100
 				if maxValue < minValue then
 					minValue, maxValue = maxValue, minValue
 				end
@@ -1165,10 +1306,11 @@ function HollowUI:AddWindow(title, subtitle)
 					Size = UDim2.new(1, -48, 1, 0),
 					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
-					FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular),
+					FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
 					Text = tostring(name or ""),
 					TextSize = 13,
 					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTransparency = 0.3,
 					Parent = topRow,
 				})
 				mark(label, "Text", "TextColor3")
@@ -1189,7 +1331,7 @@ function HollowUI:AddWindow(title, subtitle)
 
 				local bar = make("Frame", {
 					Name = "Bar",
-					Size = UDim2.new(1, 0, 0, 14),
+					Size = UDim2.new(1, 0, 0, 8),
 					BorderSizePixel = 0,
 					Parent = controlHolder,
 				})
@@ -1221,66 +1363,87 @@ function HollowUI:AddWindow(title, subtitle)
 					Parent = bar,
 				})
 
-				local current = math.clamp(tonumber(defaultValue) or minValue, minValue, maxValue)
+				local current = math.clamp(
+					tonumber(defaultValue) or minValue, minValue, maxValue
+				)
 				local function formatValue(value)
 					if sliderStep >= 1 then
 						return tostring(math.floor(value + 0.5))
 					end
 					return string.format("%.2f", value)
 				end
-				local sliderObject = {}
-				local function setValue(value, fire)
-					local raw = math.clamp(tonumber(value) or current, minValue, maxValue)
-					local stepped = minValue + math.floor((raw - minValue) / sliderStep + 0.5) * sliderStep
+				local function setValue(value, fire, force)
+					local raw = math.clamp(
+						tonumber(value) or current, minValue, maxValue
+					)
+					local stepped = minValue
+						+ math.floor((raw - minValue) / sliderStep + 0.5) * sliderStep
 					stepped = math.clamp(stepped, minValue, maxValue)
 					local changed = stepped ~= current
 					current = stepped
 					fill.Size = UDim2.new((current - minValue) / range, 0, 1, 0)
 					valueLabel.Text = formatValue(current)
-					if fire and changed and type(callback) == "function" then
+					if fire and (changed or force) and type(callback) == "function" then
 						callback(current)
 					end
 				end
-				setValue(current, false)
+				setValue(current, false, false)
 
-				local draggingSlider = false
+				local dragChanged = nil
+				local dragEnded = nil
+				local function stopDrag()
+					if dragChanged then
+						dragChanged:Disconnect()
+						dragChanged = nil
+					end
+					if dragEnded then
+						dragEnded:Disconnect()
+						dragEnded = nil
+					end
+				end
 				local function updateFromInput(input)
 					local relative = (input.Position.X - bar.AbsolutePosition.X)
 						/ math.max(bar.AbsoluteSize.X, 1)
 					relative = math.clamp(relative, 0, 1)
-					setValue(minValue + relative * range, true)
+					setValue(minValue + relative * range, true, false)
 				end
 				addConnection(hit.InputBegan, function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-						draggingSlider = true
+					if input.UserInputType == Enum.UserInputType.MouseButton1
+						or input.UserInputType == Enum.UserInputType.Touch then
+						stopDrag()
 						updateFromInput(input)
-					end
-				end)
-				addConnection(UserInputService.InputChanged, function(input)
-					if draggingSlider and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-						updateFromInput(input)
-					end
-				end)
-				addConnection(UserInputService.InputEnded, function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-						draggingSlider = false
+						dragChanged = UserInputService.InputChanged:Connect(function(changedInput)
+							if changedInput.UserInputType == Enum.UserInputType.MouseMovement
+								or changedInput.UserInputType == Enum.UserInputType.Touch then
+								updateFromInput(changedInput)
+							end
+						end)
+						dragEnded = UserInputService.InputEnded:Connect(function(endedInput)
+							if endedInput.UserInputType == Enum.UserInputType.MouseButton1
+								or endedInput.UserInputType == Enum.UserInputType.Touch then
+								stopDrag()
+							end
+						end)
 					end
 				end)
 
-				sliderObject.Get = function()
+				local sliderObject = {}
+				function sliderObject:Value(value, fire)
+					setValue(value, fire ~= false, true)
+				end
+				function sliderObject:Get()
 					return current
 				end
-				sliderObject.Value = function(a, b, c)
-					if a == sliderObject then
-						setValue(b, c == true)
-					else
-						setValue(a, b == true)
-					end
+				function sliderObject:Text(newText)
+					label.Text = tostring(newText or "")
 				end
 				return sliderObject
 			end
 
 			function section:AddDropdown(name, options, defaultValue, callback)
+				if not Section then
+					return nil
+				end
 				local controlHolder = newHolder(name)
 				local currentOptions = options or {}
 				local currentValue = defaultValue
@@ -1299,14 +1462,13 @@ function HollowUI:AddWindow(title, subtitle)
 				headerCorner.Parent = headerButton
 				local headerStroke = make("UIStroke", { Thickness = 1, Parent = headerButton })
 				mark(headerStroke, "Stroke", "Color")
-
 				local nameLabel = make("TextLabel", {
 					Name = "Name",
 					Position = UDim2.new(0, 8, 0, 0),
 					Size = UDim2.new(0.55, -8, 1, 0),
 					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
-					FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular),
+					FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
 					Text = tostring(name or ""),
 					TextSize = 13,
 					TextXAlignment = Enum.TextXAlignment.Left,
@@ -1344,32 +1506,33 @@ function HollowUI:AddWindow(title, subtitle)
 				listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 				listLayout.Padding = UDim.new(0, 3)
 				listLayout.Parent = list
-				make("UIPadding", {
-					PaddingTop = UDim.new(0, 4),
-					PaddingBottom = UDim.new(0, 4),
-					PaddingLeft = UDim.new(0, 4),
-					PaddingRight = UDim.new(0, 4),
-					Parent = list,
-				})
+				local listPadding = make("UIPadding", { Parent = list })
+				listPadding.PaddingTop = UDim.new(0, 4)
+				listPadding.PaddingBottom = UDim.new(0, 4)
+				listPadding.PaddingLeft = UDim.new(0, 4)
+				listPadding.PaddingRight = UDim.new(0, 4)
 
-				local dropdownObject = {}
-				local function setValue(value, fire)
+				local optionConnections = {}
+				local function setDropdownValue(value, fire)
 					currentValue = value
 					valueLabel.Text = tostring(value or "")
 					if fire and type(callback) == "function" then
 						callback(value)
 					end
 				end
-				local optionConnections = {}
 				local function buildOptions()
-					for _, connection in ipairs(optionConnections) do connection:Disconnect() end
+					for _, connection in ipairs(optionConnections) do
+						pcall(function()
+							connection:Disconnect()
+						end)
+					end
 					table.clear(optionConnections)
+					pruneThemeRegistry()
 					for _, child in ipairs(list:GetChildren()) do
 						if child:IsA("GuiButton") then
 							child:Destroy()
 						end
 					end
-					pruneThemeRegistry()
 					for index, option in ipairs(currentOptions) do
 						local optionButton = make("TextButton", {
 							Name = tostring(option),
@@ -1392,48 +1555,37 @@ function HollowUI:AddWindow(title, subtitle)
 						local optionCorner = Instance.new("UICorner")
 						optionCorner.CornerRadius = UDim.new(0, 4)
 						optionCorner.Parent = optionButton
-						make("UIPadding", {
-							PaddingLeft = UDim.new(0, 8),
-							Parent = optionButton,
-						})
+						local optionPadding = make("UIPadding", { Parent = optionButton })
+						optionPadding.PaddingLeft = UDim.new(0, 8)
 						local selectedOption = option
-						optionConnections[#optionConnections + 1] = addConnection(optionButton.Activated, function()
+						local connection = optionButton.MouseButton1Click:Connect(function()
 							list.Visible = false
-							setValue(selectedOption, true)
+							setDropdownValue(selectedOption, true)
 							buildOptions()
 						end)
+						optionConnections[#optionConnections + 1] = connection
 					end
 				end
 				buildOptions()
 
-				addConnection(headerButton.Activated, function()
+				addConnection(headerButton.MouseButton1Click, function()
 					list.Visible = not list.Visible
 				end)
-				dropdownObject.Get = function()
+
+				local dropdownObject = {}
+				function dropdownObject:Get()
 					return currentValue
 				end
-				dropdownObject.Value = function(a, b, c)
-					if a == dropdownObject then
-						setValue(b, c == true)
-						buildOptions()
-					else
-						setValue(a, b == true)
-						buildOptions()
-					end
+				function dropdownObject:Value(value, fire)
+					setDropdownValue(value, fire ~= false)
+					buildOptions()
 				end
-				dropdownObject.Refresh = function(a, b, c)
-					if a == dropdownObject then
-						currentOptions = b or {}
-						if c ~= nil then
-							currentValue = c
-							valueLabel.Text = tostring(c or "")
-						end
-					else
-						currentOptions = a or {}
-						if b ~= nil then
-							currentValue = b
-							valueLabel.Text = tostring(b or "")
-						end
+				function dropdownObject:Refresh(newOptions, newValue, fire)
+					if type(newOptions) == "table" then
+						currentOptions = newOptions
+					end
+					if newValue ~= nil then
+						setDropdownValue(newValue, fire == true)
 					end
 					buildOptions()
 				end
@@ -1441,6 +1593,9 @@ function HollowUI:AddWindow(title, subtitle)
 			end
 
 			function section:AddKeybind(name, defaultKey, callback)
+				if not Section then
+					return nil
+				end
 				local controlHolder = newHolder(name)
 				local row = make("Frame", {
 					Name = "Row",
@@ -1454,15 +1609,17 @@ function HollowUI:AddWindow(title, subtitle)
 					Size = UDim2.new(1, -102, 1, 0),
 					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
-					FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular),
+					FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
 					Text = tostring(name or ""),
 					TextSize = 13,
 					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTransparency = 0.3,
 					Parent = row,
 				})
 				mark(label, "Text", "TextColor3")
 
 				local currentKey = defaultKey
+				local capturing = false
 				local button = make("TextButton", {
 					Name = "KeyButton",
 					AnchorPoint = Vector2.new(1, 0.5),
@@ -1477,60 +1634,91 @@ function HollowUI:AddWindow(title, subtitle)
 				})
 				mark(button, "Input", "BackgroundColor3")
 				mark(button, "Text", "TextColor3")
-				local corner = Instance.new("UICorner")
-				corner.CornerRadius = UDim.new(0, 6)
-				corner.Parent = button
-				local stroke = make("UIStroke", { Thickness = 1, Parent = button })
-				mark(stroke, "Stroke", "Color")
+				local buttonCorner = Instance.new("UICorner")
+				buttonCorner.CornerRadius = UDim.new(0, 6)
+				buttonCorner.Parent = button
+				local buttonStroke = make("UIStroke", { Thickness = 1, Parent = button })
+				mark(buttonStroke, "Stroke", "Color")
 
-				local function render()
-					button.Text = typeof(currentKey) == "EnumItem" and currentKey.Name or tostring(currentKey or "None")
+				local function renderKeybind()
+					button.Text = typeof(currentKey) == "EnumItem"
+						and currentKey.Name
+						or tostring(currentKey or "None")
 				end
-				render()
+				renderKeybind()
 
 				local keybindObject = {}
-				keybindObject.Get = function()
+				function keybindObject:Get()
 					return currentKey
 				end
-				keybindObject.Value = function(a, b)
-					local key = a
-					if a == keybindObject then
-						key = b
-					end
-					if typeof(key) == "EnumItem" and key.EnumType == Enum.KeyCode and key ~= Enum.KeyCode.Unknown then
+				function keybindObject:Text(newText)
+					label.Text = tostring(newText or "")
+				end
+				function keybindObject:Value(key, fire)
+					if typeof(key) == "EnumItem" then
 						currentKey = key
-						render()
+						renderKeybind()
+						if fire ~= false and type(callback) == "function" then
+							callback(key)
+						end
 					end
 				end
 
-				addConnection(button.Activated, function()
-					if captureCancel then captureCancel() end
-					button.Text = "..."
-					local connection = nil
-					local function cancelCapture()
-						if connection then connection:Disconnect() end
-						HollowUI._capture = nil
-						captureCancel = nil
-						render()
+				addConnection(UserInputService.InputBegan, function(input)
+					if capturing then
+						return
 					end
-					captureCancel = cancelCapture
-					connection = UserInputService.InputBegan:Connect(function(input)
-						if input.KeyCode == Enum.KeyCode.Unknown then return end
+					if currentKey ~= nil
+						and input.KeyCode == currentKey
+						and not UserInputService:GetFocusedTextBox()
+						and type(callback) == "function" then
+						callback(currentKey)
+					end
+				end)
+
+				addConnection(button.MouseButton1Click, function()
+					if capturing then
+						return
+					end
+					if HollowUI._captureInfo and HollowUI._captureInfo.cancel then
+						HollowUI._captureInfo.cancel()
+					end
+					capturing = true
+					button.Text = "..."
+					local info = { connection = nil }
+					function info.cancel()
+						if info.connection then
+							info.connection:Disconnect()
+							info.connection = nil
+						end
+						if HollowUI._captureInfo == info then
+							HollowUI._captureInfo = nil
+						end
+						capturing = false
+						renderKeybind()
+					end
+					local connection = UserInputService.InputBegan:Connect(function(input)
+						if input.KeyCode == Enum.KeyCode.Unknown then
+							return
+						end
 						local key = input.KeyCode
-						cancelCapture()
-						if key == Enum.KeyCode.Escape then return end
+						info.cancel()
 						currentKey = key
-						render()
+						renderKeybind()
 						if type(callback) == "function" then
 							callback(key)
 						end
 					end)
-					HollowUI._capture = connection
+					info.connection = connection
+					HollowUI._captureInfo = info
 				end)
 				return keybindObject
 			end
 
 			function section:AddInput(name, placeholder, defaultValue, callback, multiline)
+				if not Section then
+					return nil
+				end
 				local controlHolder = newHolder(name)
 				local label = make("TextLabel", {
 					Name = "Label",
@@ -1541,6 +1729,7 @@ function HollowUI:AddWindow(title, subtitle)
 					Text = tostring(name or ""),
 					TextSize = 12,
 					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTransparency = 0.3,
 					Parent = controlHolder,
 				})
 				mark(label, "SubText", "TextColor3")
@@ -1552,52 +1741,49 @@ function HollowUI:AddWindow(title, subtitle)
 					ClearTextOnFocus = false,
 					Font = Enum.Font.Code,
 					MultiLine = isMultiline,
-					PlaceholderColor3 = THEMES[HollowUI.CurrentTheme].SubText,
 					PlaceholderText = tostring(placeholder or ""),
 					Text = tostring(defaultValue or ""),
 					TextSize = isMultiline and 12 or 13,
 					TextWrapped = isMultiline,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					TextYAlignment = isMultiline and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
+					TextYAlignment = isMultiline
+						and Enum.TextYAlignment.Top
+						or Enum.TextYAlignment.Center,
 					Parent = controlHolder,
 				})
 				mark(textBox, "Input", "BackgroundColor3")
 				mark(textBox, "Text", "TextColor3")
 				mark(textBox, "SubText", "PlaceholderColor3")
-				make("UIPadding", {
-					PaddingLeft = UDim.new(0, 8),
-					PaddingRight = UDim.new(0, 8),
-					PaddingTop = UDim.new(0, isMultiline and 6 or 0),
-					PaddingBottom = UDim.new(0, isMultiline and 6 or 0),
-					Parent = textBox,
-				})
-				local corner = Instance.new("UICorner")
-				corner.CornerRadius = UDim.new(0, 6)
-				corner.Parent = textBox
-				local stroke = make("UIStroke", { Thickness = 1, Parent = textBox })
-				mark(stroke, "Stroke", "Color")
+				local textPadding = make("UIPadding", { Parent = textBox })
+				textPadding.PaddingLeft = UDim.new(0, 8)
+				textPadding.PaddingRight = UDim.new(0, 8)
+				textPadding.PaddingTop = UDim.new(0, isMultiline and 6 or 0)
+				textPadding.PaddingBottom = UDim.new(0, isMultiline and 6 or 0)
+				local textCorner = Instance.new("UICorner")
+				textCorner.CornerRadius = UDim.new(0, 6)
+				textCorner.Parent = textBox
+				local textStroke = make("UIStroke", { Thickness = 1, Parent = textBox })
+				mark(textStroke, "Stroke", "Color")
 
 				addConnection(textBox.Focused, function()
-					tween(stroke, 0.15, { Color = THEMES[HollowUI.CurrentTheme].Accent })
+					tween(textStroke, 0.15, {
+						Color = THEMES[HollowUI.CurrentTheme].Accent,
+					})
 				end)
 				addConnection(textBox.FocusLost, function()
-					tween(stroke, 0.1, { Color = THEMES[HollowUI.CurrentTheme].Stroke })
+					tween(textStroke, 0.1, {
+						Color = THEMES[HollowUI.CurrentTheme].Stroke,
+					})
 					if type(callback) == "function" then
 						callback(textBox.Text)
 					end
 				end)
 
 				local inputObject = {}
-				inputObject.Get = function()
+				function inputObject:Get()
 					return textBox.Text
 				end
-				inputObject.Set = function(a, b, c)
-					local value = a
-					local fire = b
-					if a == inputObject then
-						value = b
-						fire = c
-					end
+				function inputObject:Set(value, fire)
 					textBox.Text = tostring(value or "")
 					if fire == true and type(callback) == "function" then
 						callback(textBox.Text)
@@ -1612,12 +1798,11 @@ function HollowUI:AddWindow(title, subtitle)
 		return tab
 	end
 
-	function window:Destroy()
+	function windowObj:Destroy()
 		HollowUI.Destroy()
 	end
 
-	return window
+	return windowObj
 end
-
 
 return HollowUI
