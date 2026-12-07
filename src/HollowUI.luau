@@ -1,4 +1,4 @@
--- Hollow UI 3.1 | Independent UI for authorized Roblox experiences.
+-- Hollow UI 3.2 | Independent UI for authorized Roblox experiences.
 -- No external code downloads, executor APIs or game automation.
 --
 -- 3.1 keeps the 3.0 public API (create / addTab / addSection / addToggle / addButton /
@@ -12,14 +12,16 @@
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 
-local UI = { version = "3.1", styles = { "Crimson", "Obsidian", "Frost" } }
+local UI = { version = "3.2", styles = { "Crimson", "Obsidian", "Frost", "Void", "Rukia" } }
 
 local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 
 local palettes = {
-    Crimson = { bg = rgb(17, 16, 21), panel = rgb(23, 21, 29), card = rgb(27, 25, 34), line = rgb(49, 43, 56), accent = rgb(244, 92, 120), muted = rgb(163, 160, 177), radius = 12, nav = 220 },
-    Obsidian = { bg = rgb(17, 20, 24), panel = rgb(23, 27, 33), card = rgb(26, 31, 38), line = rgb(48, 55, 65), accent = rgb(213, 219, 235), muted = rgb(164, 173, 189), radius = 5, nav = 0 },
-    Frost = { bg = rgb(14, 24, 38), panel = rgb(20, 35, 56), card = rgb(25, 43, 65), line = rgb(43, 67, 91), accent = rgb(146, 216, 255), muted = rgb(160, 185, 208), radius = 16, nav = 184 },
+    Crimson = { bg = rgb(12, 8, 10), panel = rgb(18, 10, 13), card = rgb(28, 18, 22), line = rgb(110, 30, 44), accent = rgb(220, 20, 45), muted = rgb(175, 150, 158), radius = 12, nav = 220 },
+    Obsidian = { bg = rgb(8, 8, 10), panel = rgb(13, 13, 17), card = rgb(22, 22, 28), line = rgb(70, 70, 85), accent = rgb(170, 35, 55), muted = rgb(155, 155, 170), radius = 5, nav = 0 },
+    Frost = { bg = rgb(9, 13, 18), panel = rgb(13, 20, 28), card = rgb(22, 34, 45), line = rgb(55, 105, 135), accent = rgb(70, 180, 235), muted = rgb(155, 188, 210), radius = 16, nav = 184 },
+    Void = { bg = rgb(5, 5, 9), panel = rgb(8, 7, 14), card = rgb(16, 14, 25), line = rgb(75, 55, 125), accent = rgb(135, 70, 255), muted = rgb(165, 155, 195), radius = 12, nav = 200 },
+    Rukia = { bg = rgb(14, 7, 11), panel = rgb(24, 10, 18), card = rgb(38, 18, 29), line = rgb(145, 45, 80), accent = rgb(255, 45, 95), muted = rgb(210, 170, 185), radius = 12, nav = 200 },
 }
 local white = rgb(238, 239, 246)
 
@@ -79,12 +81,12 @@ function UI.create(opts)
         return new("Frame", parent, p)
     end
     local function text(parent, value, size, props)
-        local p = { Text = tostring(value), TextSize = size or 14, TextColor3 = white, BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }
+        local p = { Text = tostring(value), TextSize = size or 14, TextColor3 = white, BackgroundTransparency = 1, FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }
         for k, v in pairs(props or {}) do p[k] = v end
         return new("TextLabel", parent, p)
     end
     local function button(parent, value, props)
-        local p = { Text = tostring(value), TextColor3 = white, TextSize = 13, Font = Enum.Font.GothamMedium, BackgroundColor3 = C.card, BorderSizePixel = 0 }
+        local p = { Text = tostring(value), TextColor3 = white, TextSize = 13, FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium), BackgroundColor3 = C.card, BorderSizePixel = 0 }
         for k, v in pairs(props or {}) do p[k] = v end
         local o = new("TextButton", parent, p)
         round(o, 7)
@@ -118,8 +120,15 @@ function UI.create(opts)
     end
     local head = frame(root, { BackgroundColor3 = C.panel, Size = UDim2.new(1, 0, 0, 64), Active = true })
     frame(head, { BackgroundColor3 = C.accent, Size = UDim2.fromOffset(4, 64) })
-    text(head, opts.title or "HOLLOW HUB", 20, { Font = Enum.Font.GothamBold, Position = UDim2.fromOffset(18, 8), Size = UDim2.new(1, -110, 0, 26) })
-    text(head, string.upper(style) .. "  /  UI " .. UI.version, 10, { TextColor3 = C.muted, Position = UDim2.fromOffset(18, 36), Size = UDim2.new(1, -110, 0, 18) })
+    local hasPortrait = type(opts.backgroundImage) == "string" and opts.backgroundImage ~= ""
+    local titleInset = hasPortrait and 166 or 110
+    if hasPortrait then
+        local portrait = new("ImageLabel", head, { Name = "Portrait", BackgroundTransparency = 1, Size = UDim2.fromOffset(42, 42), Position = UDim2.new(1, -132, 0, 11), Image = opts.backgroundImage, ScaleType = Enum.ScaleType.Crop })
+        round(portrait, 7)
+        stroke(portrait)
+    end
+    text(head, opts.title or "HOLLOW HUB", 20, { FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Bold), Position = UDim2.fromOffset(18, 8), Size = UDim2.new(1, -titleInset, 0, 26) })
+    text(head, string.upper(style) .. "  /  UI " .. UI.version, 10, { TextColor3 = C.muted, Position = UDim2.fromOffset(18, 36), Size = UDim2.new(1, -titleInset, 0, 18) })
     local hide = button(head, "–", { Size = UDim2.fromOffset(32, 32), Position = UDim2.new(1, -80, 0, 14) })
     local close = button(head, "×", { Size = UDim2.fromOffset(32, 32), Position = UDim2.new(1, -40, 0, 14) })
     local nav = new("ScrollingFrame", root, { BackgroundColor3 = C.panel, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 64), Size = horizontal and UDim2.new(1, 0, 0, 50) or UDim2.new(0, C.nav, 1, -64), CanvasSize = UDim2.new(), AutomaticCanvasSize = horizontal and Enum.AutomaticSize.X or Enum.AutomaticSize.Y, ScrollingDirection = horizontal and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y, ScrollBarThickness = 3 })
@@ -127,7 +136,7 @@ function UI.create(opts)
     local nl = list(nav, 6)
     if horizontal then nl.FillDirection = Enum.FillDirection.Horizontal end
     local body = frame(root, { BackgroundTransparency = 1, Position = UDim2.fromOffset(C.nav, horizontal and 114 or 64), Size = UDim2.new(1, -C.nav, 1, -(horizontal and 114 or 64)) })
-    local search = new("TextBox", body, { Text = "", PlaceholderText = "Buscar ajustes...", ClearTextOnFocus = false, TextColor3 = white, PlaceholderColor3 = C.muted, TextSize = 13, Font = Enum.Font.Gotham, BackgroundColor3 = C.panel, BorderSizePixel = 0, Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 34) })
+    local search = new("TextBox", body, { Text = "", PlaceholderText = "Buscar ajustes...", ClearTextOnFocus = false, TextColor3 = white, PlaceholderColor3 = C.muted, TextSize = 13, FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular), BackgroundColor3 = C.panel, BorderSizePixel = 0, Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 34) })
     round(search, 7)
     stroke(search)
     local resize = button(root, "↘", { Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -25, 1, -25), ZIndex = 8, Active = true })
@@ -318,7 +327,7 @@ function UI.create(opts)
         local hero = frame(page, { Size = UDim2.new(1, 0, 0, 86), BackgroundColor3 = C.panel, LayoutOrder = -1 })
         round(hero)
         stroke(hero)
-        text(hero, name, 24, { Font = Enum.Font.GothamBold, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 30) })
+        text(hero, name, 24, { FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Bold), Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 30) })
         text(hero, description or "Configuración y preferencias", 12, { TextColor3 = C.muted, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 24) })
         local columns = frame(page, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y })
         list(columns, 10).FillDirection = Enum.FillDirection.Horizontal
@@ -349,7 +358,7 @@ function UI.create(opts)
             stroke(card)
             pad(card, 10)
             list(card, 8)
-            text(card, sectionName, 14, { TextColor3 = C.accent, Font = Enum.Font.GothamBold, Size = UDim2.new(1, 0, 0, 25), LayoutOrder = -1 })
+            text(card, sectionName, 14, { TextColor3 = C.accent, FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Bold), Size = UDim2.new(1, 0, 0, 25), LayoutOrder = -1 })
             s.object = card
             table.insert(t.sections, s)
 
@@ -414,7 +423,7 @@ function UI.create(opts)
                 local multi = o ~= nil and o.multiline == true
                 local r = row(name, multi and 150 or 66)
                 text(r, name, 12, { Size = UDim2.new(1, 0, 0, 20) })
-                local b = new("TextBox", r, { Text = tostring(initial or ""), TextColor3 = white, TextSize = 13, Font = Enum.Font.Gotham, ClearTextOnFocus = false, BackgroundColor3 = C.bg, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, multi and 118 or 32), MultiLine = multi, TextWrapped = multi, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = multi and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center, PlaceholderText = (o and o.placeholder) or "", PlaceholderColor3 = C.muted })
+                local b = new("TextBox", r, { Text = tostring(initial or ""), TextColor3 = white, TextSize = 13, FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular), ClearTextOnFocus = false, BackgroundColor3 = C.bg, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, multi and 118 or 32), MultiLine = multi, TextWrapped = multi, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = multi and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center, PlaceholderText = (o and o.placeholder) or "", PlaceholderColor3 = C.muted })
                 round(b, 6)
                 stroke(b)
                 pad(b, 6)
