@@ -1,10 +1,4 @@
-local library = (function()
--- HollowVisualSettings 1.2: local visual quality settings.
--- new() permits isolated regression tests without changing the active game camera.
-local Lighting = game:GetService("Lighting")
-local Workspace = game:GetService("Workspace")
-
-local function new(root: Instance, getCamera: () -> Camera?, cameraChanged: RBXScriptSignal)
+local function newVisualSettings(root: Instance, getCamera: () -> Camera?, cameraChanged: RBXScriptSignal)
 	local Visual = {}
 	local active = false
 	local originals: {[PostEffect]: {enabled: boolean, owner: Instance}} = {}
@@ -43,8 +37,9 @@ local function new(root: Instance, getCamera: () -> Camera?, cameraChanged: RBXS
 
 	local function apply(obj: Instance, owner: Instance)
 		if not active or not obj:IsDescendantOf(owner) then return end
-		if not obj:IsA("PostEffect") then return end
-		if obj:IsA("BloomEffect") or obj:IsA("SunRaysEffect") then
+		local class = obj.ClassName
+		if class ~= "BloomEffect" and class ~= "SunRaysEffect" then return end
+		if obj:IsA("PostEffect") then
 			disableEffect(obj, owner)
 		end
 	end
@@ -96,14 +91,7 @@ local function new(root: Instance, getCamera: () -> Camera?, cameraChanged: RBXS
 	return Visual
 end
 
-local Visual = new(Lighting, function() return Workspace.CurrentCamera end,
-	Workspace:GetPropertyChangedSignal("CurrentCamera"))
-return {new = new, SetEnabled = function(_, enabled: boolean) Visual:SetEnabled(enabled) end,
-	IsEnabled = function(_) return Visual:IsEnabled() end,
-	Destroy = function(_) Visual:Destroy() end}
-
-end)()
-local function runTests(library)
+local function runTests()
 	local root = Instance.new("Folder")
 	local lighting = Instance.new("Folder")
 	lighting.Parent = root
@@ -113,7 +101,7 @@ local function runTests(library)
 	cameraB.Parent = root
 	local camera: Camera? = cameraA
 	local changed = Instance.new("BindableEvent")
-	local Visual = library.new(lighting, function() return camera end, changed.Event)
+	local Visual = newVisualSettings(lighting, function() return camera end, changed.Event)
 	local passed, failed = 0, 0
 	local function check(name: string, condition: boolean)
 		if condition then
@@ -201,4 +189,5 @@ local function runTests(library)
 	end
 end
 
-runTests(library)
+runTests()
+print("[HOLLOW TEST] END OF SCRIPT V1.3")
