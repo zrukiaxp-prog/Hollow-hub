@@ -1,90 +1,96 @@
 --!strict
--- HollowVisualSettings: local visual-quality settings for authorized Roblox experiences.
--- ModuleScript. Does not alter Atmosphere, gameplay, remotes, or device identity.
-
+-- HollowVisualSettings 1.1: local visual quality settings.
+-- new() permits isolated regression tests without changing the active game camera.
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 
-local Visual = {}
-local active = false
-local originals: {[PostEffect]: boolean} = {}
-local rootConnections: {RBXScriptConnection} = {}
-local cameraConnection: RBXScriptConnection? = nil
-local watchedCamera: Camera? = nil
+local function new(root: Instance, getCamera: () -> Camera?, cameraChanged: RBXScriptSignal)
+	local Visual = {}
+	local active = false
+	local originals: {[PostEffect]: {enabled: boolean, owner: Instance}} = {}
+	local rootConnections: {RBXScriptConnection} = {}
+	local cameraConnection: RBXScriptConnection? = nil
+	local watchedCamera: Camera? = nil
 
-local function isSupported(effect: Instance): boolean
-	return effect:IsA("BloomEffect") or effect:IsA("SunRaysEffect")
-end
-
-local function apply(instance: Instance)
-	if not active or not instance:IsA("PostEffect") or not isSupported(instance) then
-		return
+	local function restore(effect: PostEffect)
+		local record = originals[effect]
+		if not record then return end
+		originals[effect] = nil
+		local ok, err = pcall(function() effect.Enabled = record.enabled end)
+		if not ok then warn("[HollowVisualSettings] Restore: " .. tostring(err)) end
 	end
-	if originals[instance] == nil then
-		originals[instance] = instance.Enabled
-	end
-	instance.Enabled = false
-end
 
-local function restoreEffect(effect: PostEffect)
-	local value = originals[effect]
-	if value == nil then return end
-	originals[effect] = nil
-	local ok, err = pcall(function()
-		effect.Enabled = value
-	end)
-	if not ok then warn("[HollowVisualSettings] Restore: " .. tostring(err)) end
-end
-
-local function scan(root: Instance)
-	for _, descendant in ipairs(root:GetDescendants()) do
-		apply(descendant)
-	end
-end
-
-local function updateCamera()
-	if cameraConnection then cameraConnection:Disconnect(); cameraConnection = nil end
-	local previous = watchedCamera
-	if previous then
-		local restore: {PostEffect} = {}
-		for effect in pairs(originals) do
-			if effect:IsDescendantOf(previous) then table.insert(restore, effect) end
+	local function restoreOwner(owner: Instance?)
+		local pending: {PostEffect} = {}
+		for effect, record in pairs(originals) do
+			if owner == nil or record.owner == owner then
+				table.insert(pending, effect)
+			end
 		end
-		for _, effect in ipairs(restore) do restoreEffect(effect) end
+		for _, effect in ipairs(pending) do restore(effect) end
 	end
-	watchedCamera = Workspace.CurrentCamera
-	local camera = watchedCamera
-	if active and camera then
-		cameraConnection = camera.DescendantAdded:Connect(apply)
-		scan(camera)
-	end
-end
 
-function Visual:SetEnabled(enabled: boolean)
-	if active == enabled then return end
-	active = enabled
-	if active then
-		table.insert(rootConnections, Lighting.DescendantAdded:Connect(apply))
-		table.insert(rootConnections, Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(updateCamera))
-		scan(Lighting)
-		updateCamera()
-	else
-		for _, connection in ipairs(rootConnections) do connection:Disconnect() end
-		table.clear(rootConnections)
+	local function apply(obj: Instance, owner: Instance)
+		if not active or not obj:IsDescendantOf(owner) then return end
+		if not obj:IsA("PostEffect") then return end
+		if not (obj:IsA("BloomEffect") or obj:IsA("SunRaysEffect")) then return end
+		local previous = originals[obj]
+		if previous and previous.owner ~= owner then restore(obj) end
+		if originals[obj] == nil then
+			originals[obj] = {enabled = obj.Enabled, owner = owner}
+		end
+		obj.Enabled = false
+	end
+
+	local function scan(owner: Instance)
+		for _, obj in ipairs(owner:GetDescendants()) do apply(obj, owner) end
+	end
+
+	local function updateCamera()
+		if not active then return end
+		local camera = getCamera()
+		if camera == watchedCamera then return end
 		if cameraConnection then cameraConnection:Disconnect(); cameraConnection = nil end
-		watchedCamera = nil
-		local restore: {PostEffect} = {}
-		for effect in pairs(originals) do table.insert(restore, effect) end
-		for _, effect in ipairs(restore) do restoreEffect(effect) end
+		if watchedCamera then restoreOwner(watchedCamera) end
+		watchedCamera = camera
+		if camera then
+			cameraConnection = camera.DescendantAdded:Connect(function(obj)
+				if watchedCamera == camera then apply(obj, camera) end
+			end)
+			scan(camera)
+		end
 	end
+
+	function Visual:SetEnabled(enabled: boolean)
+		if active == enabled then return end
+		active = enabled
+		if active then
+			table.insert(rootConnections, root.DescendantAdded:Connect(function(obj) apply(obj, root) end))
+			table.insert(rootConnections, cameraChanged:Connect(updateCamera))
+			scan(root)
+			updateCamera()
+		else
+			for _, connection in ipairs(rootConnections) do connection:Disconnect() end
+			table.clear(rootConnections)
+			if cameraConnection then cameraConnection:Disconnect(); cameraConnection = nil end
+			watchedCamera = nil
+			restoreOwner(nil)
+		end
+	end
+
+	function Visual:IsEnabled(): boolean
+		return active
+	end
+
+	function Visual:Destroy()
+		self:SetEnabled(false)
+	end
+
+	return Visual
 end
 
-function Visual:IsEnabled(): boolean
-	return active
-end
-
-function Visual:Destroy()
-	self:SetEnabled(false)
-end
-
-return Visual
+local Visual = new(Lighting, function() return Workspace.CurrentCamera end,
+	Workspace:GetPropertyChangedSignal("CurrentCamera"))
+return {new = new, SetEnabled = function(_, enabled: boolean) Visual:SetEnabled(enabled) end,
+	IsEnabled = function(_) return Visual:IsEnabled() end,
+	Destroy = function(_) Visual:Destroy() end}
