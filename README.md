@@ -1,4 +1,4 @@
-# Hollow Hub 4.0 + HollowUI 3.1
+# Hollow Hub 4.0.1 + HollowUI 3.2
 
 **Estado real:** el código se escribió y revisó estáticamente, pero **no se ha ejecutado en Roblox**. Todo lo marcado
 "por validar" necesita una prueba en Studio o en un dispositivo. No hay capturas reales ni mediciones de rendimiento.
@@ -7,7 +7,7 @@
 
 | Archivo | Destino en Roblox | Función |
 |---|---|---|
-| `src/HollowUI.luau` | `ReplicatedStorage.HollowUI` (ModuleScript) | Biblioteca gráfica 3.1 (compatible con la API 3.0) |
+| `src/HollowUI.luau` | `ReplicatedStorage.HollowUI` (ModuleScript) | Biblioteca gráfica 3.2 (conserva la API 3.0/3.1) |
 | `src/HollowHub.client.luau` | `StarterPlayerScripts` (LocalScript) | Hub: UI, configuración, perfiles, diagnóstico, módulos locales |
 | `src/HollowHubServer.server.luau` | `ServerScriptService` (Script) | Opcional: persistencia con DataStore |
 | `tests/HollowUI_Tests.client.luau` | `StarterPlayerScripts` (LocalScript, desactivado por defecto) | Banco de pruebas de la biblioteca |
@@ -59,7 +59,7 @@ Dashboard · Combat · Visuals · Cosmetics · Misc · Hotkeys · FFlags · Sett
 Combat, Visuals, Cosmetics y FFlags solo muestran el estado de cada módulo, generado desde una única tabla `Inventory`
 (la misma que alimenta los contadores del Dashboard).
 
-## Componentes de HollowUI 3.1
+## Componentes de HollowUI 3.2
 
 Todos los `add*` aceptan un último parámetro opcional `{ tooltip = "..." }`. Los ids son únicos por ventana.
 
@@ -82,8 +82,8 @@ Todos los `add*` aceptan un último parámetro opcional `{ tooltip = "..." }`. L
 | Estado | `w:setValue(id,v,emit)`, `w:getValue(id)`, `w:getSettings()` | — |
 | Ciclo de vida | `w:destroy()` desconecta todo y destruye la GUI | — |
 
-Los tres diseños (Crimson lateral, Obsidian superior, Frost lateral) se conservan tal como estaban en 3.0.
-Frost admite imagen de fondo mediante `backgroundImage = "rbxassetid://..."`; no se incluye ninguna imagen de Rukia
+Cinco temas: Crimson, Obsidian, Frost, Void y Rukia. Se conserva la API que usa el Hub y se incorporan las paletas de la revisión 1.0.3.
+Todos los temas admiten imagen de fondo y retrato en la cabecera mediante `backgroundImage = "rbxassetid://..."`; no se incluye ninguna imagen de Rukia
 porque no es un recurso propio. Hay selector de color de acento para cualquier diseño.
 
 ## Cambios respecto a HollowUI 3.0 (hallazgos por lectura de código)
