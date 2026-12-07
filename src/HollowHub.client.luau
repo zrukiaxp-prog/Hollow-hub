@@ -1,5 +1,5 @@
 --[[
-Hollow Hub 4.0 | LocalScript for authorized Roblox experiences.
+Hollow Hub 4.0.1 | LocalScript for authorized Roblox experiences.
 Place in StarterPlayer > StarterPlayerScripts. Requires ReplicatedStorage.HollowUI (ModuleScript).
 Optional: ServerScriptService.HollowHubServer (persistence through DataStore).
 
@@ -20,7 +20,7 @@ local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local TeleportService = game:GetService("TeleportService")
 
-local HUB_VERSION = "4.0.0"
+local HUB_VERSION = "4.0.1"
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 if playerGui:GetAttribute("HollowHubRunning") then return end
@@ -725,7 +725,7 @@ function buildUI()
         State.accent = c:ToHex()
         Config.touch()
     end, { tooltip = "Se aplica con «Aplicar apariencia»." })
-    look:addInput("backgroundImage", "Imagen de fondo (rbxassetid://ID)", State.backgroundImage, function(v)
+    look:addInput("backgroundImage", "Imagen de Rukia / fondo (rbxassetid://ID)", State.backgroundImage, function(v)
         if schema.backgroundImage.check(v) then
             State.backgroundImage = v
             Config.touch()
