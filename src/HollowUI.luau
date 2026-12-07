@@ -62,8 +62,8 @@ local SPRITES = {
 }
 
 local HollowUI = {
-	Version = "1.0.5",
-	_Version = "1.0.5",
+	Version = "1.0.6",
+	_Version = "1.0.6",
 	ThemeNames = THEME_ORDER,
 	Themes = THEMES,
 	CurrentTheme = "Crimson",
@@ -1319,6 +1319,30 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					callback(state)
 				end
 				return toggleObject
+			end
+
+			-- Optional binding for a local visual-settings controller.
+			function section:AddVisualSettings(visual)
+				assert(type(visual) == "table" and type(visual.SetEnabled) == "function"
+					and type(visual.IsEnabled) == "function" and type(visual.Destroy) == "function",
+					"AddVisualSettings requires a visual settings controller")
+				local toggle
+				toggle = self:AddToggle("Anti-Lag", visual:IsEnabled(), function(enabled)
+					local ok, err = pcall(function()
+						visual:SetEnabled(enabled)
+					end)
+					if not ok then
+						warn("[HollowUI] Anti-Lag: " .. tostring(err))
+					end
+					if toggle then
+						toggle:Value(visual:IsEnabled(), false)
+					end
+				end)
+				cleanupTasks[#cleanupTasks + 1] = function()
+					local ok, err = pcall(function() visual:Destroy() end)
+					if not ok then warn("[HollowUI] Anti-Lag cleanup: " .. tostring(err)) end
+				end
+				return toggle
 			end
 
 			function section:AddSlider(name, minimum, maximum, defaultValue, callback, step)
