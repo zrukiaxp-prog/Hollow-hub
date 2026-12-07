@@ -62,8 +62,8 @@ local SPRITES = {
 }
 
 local HollowUI = {
-	Version = "1.0.4",
-	_Version = "1.0.4",
+	Version = "1.0.5",
+	_Version = "1.0.5",
 	ThemeNames = THEME_ORDER,
 	Themes = THEMES,
 	CurrentTheme = "Crimson",
@@ -100,6 +100,18 @@ local function addConnection(signal, callback)
 	local connection = signal:Connect(callback)
 	HollowUI._connections[#HollowUI._connections + 1] = connection
 	return connection
+end
+
+local function guardedCallback(name, callback)
+	if type(callback) ~= "function" then return nil end
+	local busy = false
+	return function(...)
+		if busy or HollowUI._destroyed then return end
+		busy = true
+		local ok, err = pcall(callback, ...)
+		busy = false
+		if not ok then warn("[HollowUI] " .. tostring(name) .. ": " .. tostring(err)) end
+	end
 end
 
 local function setVisible(value)
@@ -375,7 +387,7 @@ function HollowUI.Notification()
 		local actualTitle = title
 		local actualContent = content
 		local actualDuration = duration
-		if type(kind) == "string" and title ~= nil and content == nil then
+		if type(kind) == "string" and title ~= nil and (content == nil or type(content) == "number") and duration == nil then
 			actualKind = "info"
 			actualTitle = kind
 			actualContent = title
@@ -392,11 +404,7 @@ HollowUI.Destroy = function()
 	end
 	HollowUI._destroyed = true
 	local captureInfo = HollowUI._captureInfo
-	if captureInfo and captureInfo.connection then
-		pcall(function()
-			captureInfo.connection:Disconnect()
-		end)
-	end
+	if captureInfo and captureInfo.cancel then captureInfo.cancel() end
 	HollowUI._captureInfo = nil
 	for _, cleanup in ipairs(cleanupTasks) do cleanup() end
 	table.clear(cleanupTasks)
@@ -466,14 +474,20 @@ local function applySearch(text)
 			firstTab = control.Tab
 		end
 	end
-	for _, sectionEntry in ipairs(HollowUI.sections) do
-		local visible = #sectionEntry.Controls == 0
+	for i = #HollowUI.sections, 1, -1 do
+		local sectionEntry = HollowUI.sections[i]
+		local visible = #sectionEntry.Controls == 0 and #sectionEntry.Children == 0
 		if not visible then
 			for _, control in ipairs(sectionEntry.Controls) do
 				if control.Holder and control.Holder.Visible then
 					visible = true
 					break
 				end
+			end
+		end
+		if not visible then
+			for _, child in ipairs(sectionEntry.Children) do
+				if child.Frame.Visible then visible = true; break end
 			end
 		end
 		if sectionEntry.Frame then
@@ -506,13 +520,12 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 	if windowObj then
 		return windowObj
 	end
+	if typeof(subtitle) == "UDim2" and customSize == nil then
+		customSize, subtitle = subtitle, ""
+	end
 
 	HollowUI._destroyed = false
-	local localPlayer = Players.LocalPlayer
-	while not localPlayer do
-		task.wait(0.1)
-		localPlayer = Players.LocalPlayer
-	end
+	local localPlayer = assert(Players.LocalPlayer, "HollowUI must be used on the client")
 
 	local viewport = getViewportSize()
 	local compact = viewport.X < 620
@@ -1037,14 +1050,19 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 			activateTab(tabEntry)
 		end
 
-		function tab:AddSection(sectionName, side)
-			local parentColumn = columns[string.lower(tostring(side or "left"))] or columns.left
+		local function createSection(sectionName, side, parentEntry, parentContainer)
+			local parentColumn = parentContainer or columns[string.lower(tostring(side or "left"))] or columns.left
+			local order = #HollowUI.sections + 1
+			if parentEntry then
+				parentEntry.Count = parentEntry.Count + 1
+				order = parentEntry.Count
+			end
 			local Section = make("Frame", {
 				Name = "Section",
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				BorderSizePixel = 0,
-				LayoutOrder = #HollowUI.sections + 1,
+				LayoutOrder = order,
 				Parent = parentColumn,
 			})
 			mark(Section, "Panel", "BackgroundColor3")
@@ -1091,7 +1109,8 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 			innerLayout.Padding = UDim.new(0, 5)
 			innerLayout.Parent = inner
 
-			local sectionEntry = { Frame = Section, Controls = {}, Count = 0 }
+			local sectionEntry = { Frame = Section, Controls = {}, Children = {}, Count = 0 }
+			if parentEntry then table.insert(parentEntry.Children, sectionEntry) end
 			HollowUI.sections[#HollowUI.sections + 1] = sectionEntry
 
 			local function newHolder(controlName)
@@ -1114,6 +1133,13 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 			end
 
 			local section = { Name = sectionName }
+
+			function section:AddSection(name)
+				return createSection(name, nil, sectionEntry, inner)
+			end
+			function section:GetContainer()
+				return inner
+			end
 
 			function section:AddLabel(text)
 				if not Section then
@@ -1146,6 +1172,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 			end
 
 			function section:AddButton(text, callback)
+				callback = guardedCallback(text, callback)
 				if not Section then
 					return nil
 				end
@@ -1189,10 +1216,12 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 				function buttonObject:Text(newText)
 					button.Text = tostring(newText or "")
 				end
+				function buttonObject:Status(value) setControlStatus(controlHolder, value) end
 				return buttonObject
 			end
 
 			function section:AddToggle(name, defaultValue, callback)
+				callback = guardedCallback(name, callback)
 				if not Section then
 					return nil
 				end
@@ -1293,6 +1322,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 			end
 
 			function section:AddSlider(name, minimum, maximum, defaultValue, callback, step)
+				callback = guardedCallback(name, callback)
 				if not Section then
 					return nil
 				end
@@ -1455,16 +1485,18 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 				function sliderObject:Text(newText)
 					label.Text = tostring(newText or "")
 				end
+				function sliderObject:Status(value) setControlStatus(controlHolder, value) end
 				return sliderObject
 			end
 
 			function section:AddDropdown(name, options, defaultValue, callback)
+				callback = guardedCallback(name, callback)
 				if not Section then
 					return nil
 				end
 				local controlHolder = newHolder(name)
 				local currentOptions = type(options) == "table" and table.clone(options) or {}
-				local currentValue = defaultValue
+				local currentValue = table.find(currentOptions, defaultValue) and defaultValue or currentOptions[1]
 
 				local headerButton = make("TextButton", {
 					Name = "Header",
@@ -1532,25 +1564,28 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 
 				local optionConnections = {}
 				local function setDropdownValue(value, fire)
+					if value ~= nil and not table.find(currentOptions, value) then return false end
 					currentValue = value
 					valueLabel.Text = tostring(value or "")
 					if fire and type(callback) == "function" then
 						callback(value)
 					end
+					return true
 				end
 				local function buildOptions()
+					if HollowUI._destroyed or not list.Parent then return end
 					for _, connection in ipairs(optionConnections) do
 						pcall(function()
 							connection:Disconnect()
 						end)
 					end
 					table.clear(optionConnections)
-					pruneThemeRegistry()
 					for _, child in ipairs(list:GetChildren()) do
 						if child:IsA("GuiButton") then
 							child:Destroy()
 						end
 					end
+					pruneThemeRegistry()
 					for index, option in ipairs(currentOptions) do
 						local optionButton = make("TextButton", {
 							Name = tostring(option),
@@ -1602,15 +1637,17 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					if type(newOptions) == "table" then
 						currentOptions = table.clone(newOptions)
 					end
-					if newValue ~= nil then
-						setDropdownValue(newValue, fire == true)
-					end
+					local selected = newValue ~= nil and newValue or currentValue
+					if not table.find(currentOptions, selected) then selected = currentOptions[1] end
+					setDropdownValue(selected, fire == true)
 					buildOptions()
 				end
+				function dropdownObject:Status(value) setControlStatus(controlHolder, value) end
 				return dropdownObject
 			end
 
 			function section:AddKeybind(name, defaultKey, callback)
+				callback = guardedCallback(name, callback)
 				if not Section then
 					return nil
 				end
@@ -1731,10 +1768,12 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					info.connection = connection
 					HollowUI._captureInfo = info
 				end)
+				function keybindObject:Status(value) setControlStatus(controlHolder, value) end
 				return keybindObject
 			end
 
 			function section:AddInput(name, placeholder, defaultValue, callback, multiline)
+				callback = guardedCallback(name, callback)
 				if not Section then
 					return nil
 				end
@@ -1808,12 +1847,18 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 						callback(textBox.Text)
 					end
 				end
+				inputObject.Value = inputObject.Set
+				function inputObject:Status(value) setControlStatus(controlHolder, value) end
 				return inputObject
 			end
+			section.AddTextInput = section.AddInput
 
 			return section
 		end
 
+		function tab:AddSection(name, side)
+			return createSection(name, side)
+		end
 		return tab
 	end
 
