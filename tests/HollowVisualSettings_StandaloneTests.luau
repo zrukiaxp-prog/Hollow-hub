@@ -1,6 +1,5 @@
--- HollowVisualSettings 1.1 + 17 isolated tests.
 local library = (function()
--- HollowVisualSettings 1.1: local visual quality settings.
+-- HollowVisualSettings 1.2: local visual quality settings.
 -- new() permits isolated regression tests without changing the active game camera.
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
@@ -31,16 +30,23 @@ local function new(root: Instance, getCamera: () -> Camera?, cameraChanged: RBXS
 		for _, effect in ipairs(pending) do restore(effect) end
 	end
 
+	local function disableEffect(effect: PostEffect, owner: Instance)
+		local previous = originals[effect]
+		if previous and previous.owner ~= owner then
+			restore(effect)
+		end
+		if originals[effect] == nil then
+			originals[effect] = {enabled = effect.Enabled, owner = owner}
+		end
+		effect.Enabled = false
+	end
+
 	local function apply(obj: Instance, owner: Instance)
 		if not active or not obj:IsDescendantOf(owner) then return end
 		if not obj:IsA("PostEffect") then return end
-		if not (obj:IsA("BloomEffect") or obj:IsA("SunRaysEffect")) then return end
-		local previous = originals[obj]
-		if previous and previous.owner ~= owner then restore(obj) end
-		if originals[obj] == nil then
-			originals[obj] = {enabled = obj.Enabled, owner = owner}
+		if obj:IsA("BloomEffect") or obj:IsA("SunRaysEffect") then
+			disableEffect(obj, owner)
 		end
-		obj.Enabled = false
 	end
 
 	local function scan(owner: Instance)
