@@ -62,8 +62,8 @@ local SPRITES = {
 }
 
 local HollowUI = {
-	Version = "1.0.3",
-	_Version = "1.0.3",
+	Version = "1.0.4",
+	_Version = "1.0.4",
 	ThemeNames = THEME_ORDER,
 	Themes = THEMES,
 	CurrentTheme = "Crimson",
@@ -90,6 +90,8 @@ local minimized = false
 local savedSize = nil
 local searchText = ""
 local notifyCount = 0
+local restoreButton = nil
+local cleanupTasks = {}
 
 local function addConnection(signal, callback)
 	if not signal or not signal.Connect then
@@ -98,6 +100,11 @@ local function addConnection(signal, callback)
 	local connection = signal:Connect(callback)
 	HollowUI._connections[#HollowUI._connections + 1] = connection
 	return connection
+end
+
+local function setVisible(value)
+	if main then main.Visible = value == true end
+	if restoreButton then restoreButton.Visible = value ~= true end
 end
 
 local function make(className, props, parent)
@@ -391,6 +398,8 @@ HollowUI.Destroy = function()
 		end)
 	end
 	HollowUI._captureInfo = nil
+	for _, cleanup in ipairs(cleanupTasks) do cleanup() end
+	table.clear(cleanupTasks)
 	for _, connection in ipairs(HollowUI._connections) do
 		pcall(function()
 			connection:Disconnect()
@@ -406,6 +415,7 @@ HollowUI.Destroy = function()
 		gui:Destroy()
 	end
 	gui = nil
+	restoreButton = nil
 	main = nil
 	sidebar = nil
 	bodyFrame = nil
@@ -447,8 +457,8 @@ local function applySearch(text)
 	searchText = string.lower(tostring(text or ""))
 	local firstTab = nil
 	for _, control in ipairs(HollowUI.controls) do
-		local matches = searchText == ""
-			or string.find(string.lower(control.Name), searchText, 1, true) ~= nil
+		local matches = control.Enabled and (searchText == ""
+			or string.find(string.lower(control.Name), searchText, 1, true) ~= nil)
 		if control.Holder then
 			control.Holder.Visible = matches
 		end
@@ -475,11 +485,18 @@ local function applySearch(text)
 	end
 end
 
+local function setControlStatus(holder, value)
+	for _, control in ipairs(HollowUI.controls) do
+		if control.Holder == holder then control.Enabled = value == true; break end
+	end
+	applySearch(searchText)
+end
+
 local function registerControl(sectionEntry, tabEntry, name, holder)
 	local visible = searchText == ""
 		or string.find(string.lower(tostring(name)), searchText, 1, true) ~= nil
 	holder.Visible = visible
-	local control = { Name = tostring(name), Holder = holder, Tab = tabEntry, Section = sectionEntry }
+	local control = { Name = tostring(name), Holder = holder, Tab = tabEntry, Section = sectionEntry, Enabled = true }
 	HollowUI.controls[#HollowUI.controls + 1] = control
 	sectionEntry.Controls[#sectionEntry.Controls + 1] = control
 	return control
@@ -499,7 +516,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 
 	local viewport = getViewportSize()
 	local compact = viewport.X < 620
-	local sidebarWidth = compact and 54 or 150
+	local sidebarWidth = compact and 86 or 150
 	local targetSize = nil
 	if typeof(customSize) == "UDim2" then
 		targetSize = customSize
@@ -640,7 +657,9 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 	})
 	mark(sidebar, "Sidebar", "BackgroundColor3")
 
-	local tabList = make("Frame", {
+	local tabList = make("ScrollingFrame", {
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y,
 		Name = "Tabs",
 		Size = UDim2.new(1, 0, 1, -138),
 		BackgroundTransparency = 1,
@@ -778,13 +797,19 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 		applySearch(searchBox.Text)
 	end)
 
-	addConnection(hideButton.MouseButton1Click, function()
-		if main then
-			main.Visible = false
-		end
-	end)
+	restoreButton = make("TextButton", {
+		Name = "RestoreHollowUI", Size = UDim2.fromOffset(100, 40),
+		Position = UDim2.fromOffset(12, 64), Text = "HOLLOW",
+		TextSize = 14, Font = Enum.Font.SourceSansBold, Visible = false,
+		BorderSizePixel = 0, Parent = gui,
+	})
+	mark(restoreButton, "AccentSoft", "BackgroundColor3")
+	mark(restoreButton, "Text", "TextColor3")
+	make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = restoreButton })
+	addConnection(restoreButton.Activated, function() setVisible(true) end)
+	addConnection(hideButton.Activated, function() setVisible(false) end)
 
-	addConnection(minimizeButton.MouseButton1Click, function()
+	addConnection(minimizeButton.Activated, function()
 		if not main then
 			return
 		end
@@ -806,14 +831,14 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 		end
 	end)
 
-	addConnection(UserInputService.InputBegan, function(input)
-		if HollowUI._destroyed or HollowUI._captureInfo then
+	addConnection(UserInputService.InputBegan, function(input, processed)
+		if processed or HollowUI._destroyed or HollowUI._captureInfo then
 			return
 		end
 		if input.KeyCode == HollowUI.ToggleKey
 			and not UserInputService:GetFocusedTextBox()
 			and main then
-			main.Visible = not main.Visible
+			setVisible(not main.Visible)
 		end
 	end)
 
@@ -924,7 +949,8 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 			AutoButtonColor = false,
 			BorderSizePixel = 0,
 			FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
-			Text = compact and "" or tostring(name),
+			Text = tostring(name),
+			TextTruncate = Enum.TextTruncate.AtEnd,
 			TextSize = 13,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			LayoutOrder = #HollowUI.tabs + 1,
@@ -954,7 +980,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 		buttonPadding.PaddingLeft = UDim.new(0, iconImage and 30 or 10)
 		buttonPadding.PaddingRight = UDim.new(0, 8)
 
-		addConnection(button.MouseButton1Click, function()
+		addConnection(button.Activated, function()
 			activateTab(tabEntry)
 		end)
 
@@ -1114,11 +1140,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					label.Text = tostring(newText or "")
 				end
 				function labelObject:Status(value)
-					if value then
-						applySearch(searchText)
-					else
-						controlHolder.Visible = false
-					end
+					setControlStatus(controlHolder, value)
 				end
 				return labelObject
 			end
@@ -1143,7 +1165,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 				local buttonCorner = Instance.new("UICorner")
 				buttonCorner.CornerRadius = UDim.new(0, 6)
 				buttonCorner.Parent = button
-				addConnection(button.MouseButton1Click, function()
+				addConnection(button.Activated, function()
 					if type(callback) == "function" then
 						callback()
 					end
@@ -1258,13 +1280,9 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					label.Text = tostring(newText or "")
 				end
 				function toggleObject:Status(value)
-					if value then
-						applySearch(searchText)
-					else
-						controlHolder.Visible = false
-					end
+					setControlStatus(controlHolder, value)
 				end
-				addConnection(clicker.MouseButton1Click, function()
+				addConnection(clicker.Activated, function()
 					toggleObject:Value(not state, true)
 				end)
 				tween(label, 0, { TextTransparency = state and 0 or 0.3 })
@@ -1401,6 +1419,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 						dragEnded = nil
 					end
 				end
+				cleanupTasks[#cleanupTasks + 1] = stopDrag
 				local function updateFromInput(input)
 					local relative = (input.Position.X - bar.AbsolutePosition.X)
 						/ math.max(bar.AbsoluteSize.X, 1)
@@ -1413,14 +1432,13 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 						stopDrag()
 						updateFromInput(input)
 						dragChanged = UserInputService.InputChanged:Connect(function(changedInput)
-							if changedInput.UserInputType == Enum.UserInputType.MouseMovement
-								or changedInput.UserInputType == Enum.UserInputType.Touch then
+							if changedInput == input or (input.UserInputType == Enum.UserInputType.MouseButton1
+								and changedInput.UserInputType == Enum.UserInputType.MouseMovement) then
 								updateFromInput(changedInput)
 							end
 						end)
 						dragEnded = UserInputService.InputEnded:Connect(function(endedInput)
-							if endedInput.UserInputType == Enum.UserInputType.MouseButton1
-								or endedInput.UserInputType == Enum.UserInputType.Touch then
+							if endedInput == input then
 								stopDrag()
 							end
 						end)
@@ -1445,7 +1463,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					return nil
 				end
 				local controlHolder = newHolder(name)
-				local currentOptions = options or {}
+				local currentOptions = type(options) == "table" and table.clone(options) or {}
 				local currentValue = defaultValue
 
 				local headerButton = make("TextButton", {
@@ -1558,7 +1576,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 						local optionPadding = make("UIPadding", { Parent = optionButton })
 						optionPadding.PaddingLeft = UDim.new(0, 8)
 						local selectedOption = option
-						local connection = optionButton.MouseButton1Click:Connect(function()
+						local connection = optionButton.Activated:Connect(function()
 							list.Visible = false
 							setDropdownValue(selectedOption, true)
 							buildOptions()
@@ -1568,7 +1586,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 				end
 				buildOptions()
 
-				addConnection(headerButton.MouseButton1Click, function()
+				addConnection(headerButton.Activated, function()
 					list.Visible = not list.Visible
 				end)
 
@@ -1582,7 +1600,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 				end
 				function dropdownObject:Refresh(newOptions, newValue, fire)
 					if type(newOptions) == "table" then
-						currentOptions = newOptions
+						currentOptions = table.clone(newOptions)
 					end
 					if newValue ~= nil then
 						setDropdownValue(newValue, fire == true)
@@ -1664,8 +1682,8 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					end
 				end
 
-				addConnection(UserInputService.InputBegan, function(input)
-					if capturing then
+				addConnection(UserInputService.InputBegan, function(input, processed)
+					if processed or capturing or HollowUI._captureInfo then
 						return
 					end
 					if currentKey ~= nil
@@ -1676,7 +1694,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 					end
 				end)
 
-				addConnection(button.MouseButton1Click, function()
+				addConnection(button.Activated, function()
 					if capturing then
 						return
 					end
@@ -1698,6 +1716,7 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 						renderKeybind()
 					end
 					local connection = UserInputService.InputBegan:Connect(function(input)
+						if input.KeyCode == Enum.KeyCode.Escape then info.cancel(); return end
 						if input.KeyCode == Enum.KeyCode.Unknown then
 							return
 						end
@@ -1797,6 +1816,9 @@ function HollowUI:AddWindow(title, subtitle, customSize)
 
 		return tab
 	end
+
+	function windowObj:SetVisible(value) setVisible(value) end
+	function windowObj:IsVisible() return main ~= nil and main.Visible end
 
 	function windowObj:Destroy()
 		HollowUI.Destroy()
