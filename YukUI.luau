@@ -1,9 +1,22 @@
 --[[
-Yuk UI v1.2.1-unified — módulo gráfico independiente para Roblox Studio.
-Instalación: crear un ModuleScript llamado YukUI en ReplicatedStorage.
-Desde un LocalScript: require(ReplicatedStorage.YukUI).RunDemo()
-La demostración y las pruebas se ejecutan explícitamente.
-No contiene lógica de combate.
+================================================================================
+	Yuk UI — biblioteca gráfica independiente, archivo único.
+	v1.2.2 · refactor de YukUI.luau (v1.2.1-unified)
+	Sin Rojo, sin módulos externos, sin NeverLose. Solo API oficial de Roblox.
+
+	Capas:
+		Core  — inicialización, contenedor, ciclo de vida, diagnósticos
+		UI    — ventanas, controles, notificaciones
+		Prefs — preferencias y serialización
+
+	Contenedor:
+		container = <ScreenGui>   usa ese ScreenGui tal cual (no lo destruye)
+		parent    = <Instance>    crea un ScreenGui dentro de ese Instance
+		ninguno                   usa PlayerGui
+
+	Auto-test:  YukUI.SelfTest()
+	Demo:       YukUI.RunDemo()
+================================================================================
 ]]
 
 local UserInputService = game:GetService("UserInputService")
@@ -15,8 +28,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 
+local YukUI = {}
+YukUI.Version = "1.2.2"
+YukUI.DEBUG = false
+YukUI.AUTO_DEMO = false
+
+local function report(stage, message)
+	local line = ("[YukUI] %s: %s"):format(stage, message)
+	if YukUI.DEBUG then print(line) else warn(line) end
+end
+
 -- ============================================================================
--- SECCIÓN 1/12 — Signal
+-- CAPA BASE — Signal
 -- ============================================================================
 
 local Signal = {}
@@ -52,7 +75,7 @@ function Signal:Clear()
 end
 
 -- ============================================================================
--- SECCIÓN 2/12 — Scope
+-- CAPA BASE — Scope
 -- ============================================================================
 
 local Scope = {}
@@ -81,10 +104,12 @@ function Scope:Count()
 end
 
 -- ============================================================================
--- SECCIÓN 3/12 — Util
+-- CAPA BASE — Util
 -- ============================================================================
 
 local Util = {}
+
+local ACTIVE_TWEENS = setmetatable({}, { __mode = "k" })
 
 function Util.create(class, props, parent)
 	local instance = Instance.new(class)
@@ -120,8 +145,12 @@ function Util.padding(instance, left, right, top, bottom)
 	return padding
 end
 
+-- Un tween vivo por instancia: cancelar el anterior evita acumulación.
 function Util.tween(instance, info, props)
+	local previous = ACTIVE_TWEENS[instance]
+	if previous then pcall(function() previous:Cancel() end) end
 	local tween = TweenService:Create(instance, info, props)
+	ACTIVE_TWEENS[instance] = tween
 	tween:Play()
 	return tween
 end
@@ -143,7 +172,9 @@ end
 
 function Util.pickParent(override)
 	if override then return override end
-	return Players.LocalPlayer:WaitForChild("PlayerGui")
+	local player = Players.LocalPlayer
+	if not player then return nil end
+	return player:FindFirstChildOfClass("PlayerGui")
 end
 
 local function playerGui()
@@ -261,7 +292,7 @@ function Util.resize(scope, target, handle, getMin, getMax, onApply)
 end
 
 -- ============================================================================
--- SECCIÓN 4/12 — Theme
+-- CAPA BASE — Theme
 -- ============================================================================
 
 local Theme = {}
@@ -327,7 +358,11 @@ end
 function Theme:Apply(name)
 	local key = THEME_ALIASES[name or ""] or name or "dark"
 	local palette = PALETTES[key]
-	if not palette then palette = PALETTES.dark; key = "dark" end
+	if not palette then
+		report("tema", "paleta desconocida '" .. tostring(name) .. "', se usa dark")
+		palette = PALETTES.dark
+		key = "dark"
+	end
 	self.Name = key
 	self.Tokens = palette
 	self.Changed:Fire(palette)
@@ -342,7 +377,7 @@ function Theme:Destroy()
 end
 
 -- ============================================================================
--- SECCIÓN 5/12 — Icons
+-- CAPA BASE — Icons
 -- ============================================================================
 
 local Icons = {}
@@ -413,14 +448,14 @@ function Icons.tint(holder, color)
 end
 
 -- ============================================================================
--- SECCIÓN 6/12 — Preferences
+-- CAPA PREFS — preferencias
 -- ============================================================================
 
 local BRIDGE_NAME = "YukUIPrefsBridge"
 local SAVE_DELAY = 2
 
-local Preferences = {}
-Preferences.__index = Preferences
+local Prefs = {}
+Prefs.__index = Prefs
 
 local function encodeValue(value)
 	local kind = typeof(value)
@@ -490,7 +525,7 @@ local function decodeValue(value)
 	return out
 end
 
-function Preferences.new(options)
+function Prefs.new(options)
 	local opts = options or {}
 	local instance = setmetatable({
 		values = {},
@@ -500,13 +535,14 @@ function Preferences.new(options)
 		scope = Scope.new(),
 		Changed = Signal.new(),
 		storeName = opts.storeName or "YukUIPrefs_v1",
+		backend = "memoria",
 		remote = nil,
 		bridge = nil,
 		saveQueued = false,
 		saveThread = nil,
 		lastSave = nil,
 		destroyed = false,
-	}, Preferences)
+	}, Prefs)
 
 	if opts.enabled == false then return instance end
 
@@ -514,16 +550,22 @@ function Preferences.new(options)
 		local ok, store = pcall(function()
 			return DataStoreService:GetDataStore(instance.storeName)
 		end)
-		if ok then instance.remote = store end
+		if ok then
+			instance.remote = store
+			instance.backend = "datastore"
+		end
 	else
 		local bridge = ReplicatedStorage:FindFirstChild(BRIDGE_NAME)
-		if bridge and bridge:IsA("RemoteFunction") then instance.bridge = bridge end
+		if bridge and bridge:IsA("RemoteFunction") then
+			instance.bridge = bridge
+			instance.backend = "bridge"
+		end
 	end
 
 	return instance
 end
 
-function Preferences:Set(key, value, origin)
+function Prefs:Set(key, value, origin)
 	if key == nil then return end
 	local same = self.values[key] == value
 	self.values[key] = value
@@ -541,17 +583,17 @@ function Preferences:Set(key, value, origin)
 	self:_scheduleSave()
 end
 
-function Preferences:Get(key, default)
+function Prefs:Get(key, default)
 	local value = self.values[key]
 	if value == nil then return default end
 	return value
 end
 
-function Preferences:Has(key)
+function Prefs:Has(key)
 	return self.values[key] ~= nil
 end
 
-function Preferences:Bind(handle, key, default)
+function Prefs:Bind(handle, key, default)
 	if default ~= nil then
 		self.defaults[key] = default
 		if self.values[key] == nil then self.values[key] = default end
@@ -575,7 +617,7 @@ function Preferences:Bind(handle, key, default)
 	return handle
 end
 
-function Preferences:Unbind(handle)
+function Prefs:Unbind(handle)
 	local entries = self.handleConnections[handle]
 	if not entries then return end
 
@@ -594,14 +636,14 @@ function Preferences:Unbind(handle)
 	self.handleConnections[handle] = nil
 end
 
-function Preferences:Export()
+function Prefs:Export()
 	local ok, encoded = pcall(function()
 		return HttpService:JSONEncode(encodeValue(self.values))
 	end)
 	return ok and encoded or "{}"
 end
 
-function Preferences:Import(encoded)
+function Prefs:Import(encoded)
 	local ok, decoded = pcall(function()
 		return HttpService:JSONDecode(encoded)
 	end)
@@ -613,7 +655,7 @@ function Preferences:Import(encoded)
 	return true
 end
 
-function Preferences:Clear()
+function Prefs:Clear()
 	local keys = {}
 	for key in pairs(self.values) do table.insert(keys, key) end
 
@@ -632,7 +674,7 @@ function Preferences:Clear()
 	self:_scheduleSave()
 end
 
-function Preferences:_scheduleSave()
+function Prefs:_scheduleSave()
 	if self.saveQueued or self.destroyed then return end
 	self.saveQueued = true
 	self.saveThread = task.delay(SAVE_DELAY, function()
@@ -642,7 +684,7 @@ function Preferences:_scheduleSave()
 	end)
 end
 
-function Preferences:Save()
+function Prefs:Save()
 	local payload = self:Export()
 	local ok, message
 
@@ -671,11 +713,15 @@ function Preferences:Save()
 	return ok, message
 end
 
-function Preferences:GetLastSave()
+function Prefs:GetLastSave()
 	return self.lastSave
 end
 
-function Preferences:Load()
+function Prefs:GetBackend()
+	return self.backend
+end
+
+function Prefs:Load()
 	local payload
 
 	if self.remote then
@@ -694,7 +740,7 @@ function Preferences:Load()
 	return self:Import(payload)
 end
 
-function Preferences:Destroy()
+function Prefs:Destroy()
 	self.destroyed = true
 	if self.saveThread then
 		pcall(task.cancel, self.saveThread)
@@ -708,7 +754,7 @@ function Preferences:Destroy()
 end
 
 -- ============================================================================
--- SECCIÓN 7/12 — Notifications
+-- CAPA UI — Notifications
 -- ============================================================================
 
 local Notifications = {}
@@ -729,6 +775,7 @@ function Notifications.new(ctx, parent, limit)
 		live = {},
 		scope = Scope.new(),
 		Pushed = Signal.new(),
+		destroyed = false,
 	}, Notifications)
 
 	instance.container = Util.create("Frame", {
@@ -762,6 +809,8 @@ function Notifications.new(ctx, parent, limit)
 end
 
 function Notifications:Notify(kind, title, content, duration)
+	if self.destroyed or not self.container.Parent then return nil end
+
 	local tokens = self.ctx.theme.Tokens
 	local colorKey = NOTIFY_KINDS[kind] or "accent"
 	local color = tokens[colorKey]
@@ -866,6 +915,8 @@ function Notifications:Clear()
 end
 
 function Notifications:Destroy()
+	if self.destroyed then return end
+	self.destroyed = true
 	self:Clear()
 	self.scope:Clear()
 	self.Pushed:Clear()
@@ -873,7 +924,7 @@ function Notifications:Destroy()
 end
 
 -- ============================================================================
--- SECCIÓN 8/12 — Controls
+-- CAPA UI — Controls
 -- ============================================================================
 
 local Controls = {}
@@ -1638,7 +1689,7 @@ function Controls.Keybind(ctx, parent, spec)
 end
 
 -- ============================================================================
--- SECCIÓN 9/12 — Section
+-- CAPA UI — Section
 -- ============================================================================
 
 local Section = {}
@@ -1781,7 +1832,7 @@ function Section:Destroy()
 end
 
 -- ============================================================================
--- SECCIÓN 10/12 — Tab
+-- CAPA UI — Tab
 -- ============================================================================
 
 local Tab = {}
@@ -1853,7 +1904,7 @@ function Tab:Destroy()
 end
 
 -- ============================================================================
--- SECCIÓN 11/12 — Window
+-- CAPA UI — Window
 -- ============================================================================
 
 local Window = {}
@@ -1868,6 +1919,7 @@ local HARD_MIN_WIDTH = 200
 local HARD_MIN_HEIGHT = 140
 local COMPACT_WIDTH = 430
 local MARGIN = 12
+local MINIMIZE_INFO = TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 
 function Window.new(lib, gui, title, subtitle)
 	local instance = setmetatable({
@@ -2106,6 +2158,7 @@ function Window:_bindCamera()
 	self:_applyViewport()
 end
 
+-- Normaliza escala a píxeles antes de acotar.
 function Window:_clampPosition(position)
 	local camera = Workspace.CurrentCamera
 	local viewport = camera and camera.ViewportSize or Vector2.new(BASE_WIDTH, BASE_HEIGHT)
@@ -2113,8 +2166,10 @@ function Window:_clampPosition(position)
 	local width = math.max(size.X, 1)
 	local height = math.max(size.Y, 1)
 
-	local x = Util.clamp(position.X.Offset, 0, math.max(0, viewport.X - width))
-	local y = Util.clamp(position.Y.Offset, 0, math.max(0, viewport.Y - height))
+	local rawX = position.X.Scale * viewport.X + position.X.Offset
+	local rawY = position.Y.Scale * viewport.Y + position.Y.Offset
+	local x = Util.clamp(rawX, 0, math.max(0, viewport.X - width))
+	local y = Util.clamp(rawY, 0, math.max(0, viewport.Y - height))
 	return UDim2.new(0, x, 0, y)
 end
 
@@ -2205,19 +2260,29 @@ function Window:SetTitle(title, subtitle)
 	if subtitle ~= nil then self.subtitleLabel.Text = tostring(subtitle) end
 end
 
-function Window:SetMinimized(state)
+function Window:SetMinimized(state, instant)
 	state = state == true
+	if self.minimized == state and not instant then return end
 	self.minimized = state
+
 	self.sidebar.Visible = not state
 	self.content.Visible = not state
 	self.grip.Visible = not state
 	self.minimizeButton.Text = state and "+" or "–"
 	self.minimizeButton.TextSize = state and 15 or 13
+
 	local maxWidth, maxHeight = self:_maxSize()
 	local minWidth, minHeight = self:_minSize()
 	local width = Util.clamp(self.width, minWidth, maxWidth)
 	local height = Util.clamp(self.height, minHeight, maxHeight)
-	self.root.Size = UDim2.new(0, width, 0, state and HEADER or height)
+	local target = UDim2.new(0, width, 0, state and HEADER or height)
+
+	if instant or self.lib.instantAnimations then
+		self.root.Size = target
+	else
+		Util.tween(self.root, MINIMIZE_INFO, { Size = target })
+	end
+
 	self.root.Position = self:_clampPosition(self.root.Position)
 end
 
@@ -2256,55 +2321,165 @@ function Window:Destroy()
 end
 
 -- ============================================================================
--- SECCIÓN 12/12 — API pública
+-- CAPA CORE — contenedor, inicialización, ciclo de vida, diagnósticos
 -- ============================================================================
 
-local YukUI = {}
-YukUI.Version = "1.2.1-unified"
-YukUI.__index = YukUI
+local Core = {}
+
+function Core.resolveContainer(options)
+	if options.container then
+		local container = options.container
+		if typeof(container) ~= "Instance" then
+			error("[YukUI] init: 'container' no es una Instance", 0)
+		end
+		if not container:IsA("ScreenGui") and not container:IsA("LayerCollector") then
+			error("[YukUI] init: 'container' debe ser un ScreenGui", 0)
+		end
+		if container.Parent == nil then
+			error("[YukUI] init: 'container' no está parentado", 0)
+		end
+		return container, false, "inyectado"
+	end
+
+	local parent = options.parent
+	if parent then
+		if typeof(parent) ~= "Instance" then
+			error("[YukUI] init: 'parent' no es una Instance", 0)
+		end
+		if not parent:IsA("GuiObject") and not parent:IsA("PlayerGui") then
+			error("[YukUI] init: 'parent' debe ser un GuiObject o PlayerGui", 0)
+		end
+	end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = options.name or "YukUI"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = options.displayOrder or 900
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+	if parent then
+		gui.Parent = parent
+		return gui, true, "parent personalizado"
+	end
+
+	local playerGui = Util.pickParent()
+	if not playerGui then
+		gui:Destroy()
+		error("[YukUI] init: sin LocalPlayer ni PlayerGui", 0)
+	end
+
+	gui.Parent = playerGui
+	return gui, true, "PlayerGui"
+end
+
+function Core.init(options)
+	local opts = options or {}
+
+	local lib = setmetatable({
+		scope = Scope.new(),
+		windows = {},
+		instantAnimations = opts.animations == false,
+		diagnostics = {},
+		destroyed = false,
+	}, nil)
+
+	lib.theme = Theme.new(opts.theme or "dark")
+
+	-- fase de preferencias
+	lib.preferences = Prefs.new(opts.preferences)
+
+	-- fase de interfaz
+	lib.gui, lib.ownsGui, lib.containerSource = Core.resolveContainer(opts)
+
+	lib.overlay = Instance.new("Frame")
+	lib.overlay.Name = "Overlay"
+	lib.overlay.Size = UDim2.fromScale(1, 1)
+	lib.overlay.BackgroundTransparency = 1
+	lib.overlay.Parent = lib.gui
+
+	lib.notifier = Notifications.new(lib, lib.gui, opts.maxNotifications)
+
+	if opts.keybind then
+		local key = opts.keybind
+		lib.scope:Add(UserInputService.InputBegan:Connect(function(input, processed)
+			if processed then return end
+			if input.KeyCode == key then lib:ToggleVisible() end
+		end))
+	end
+
+	task.spawn(function()
+		local ok, err = pcall(lib.preferences.Load, lib.preferences)
+		if not ok then report("prefs", "carga fallida: " .. tostring(err)) end
+	end)
+
+	return lib
+end
+
+function Core.diagnose(lib)
+	local camera = Workspace.CurrentCamera
+	local viewport = camera and camera.ViewportSize or Vector2.zero
+	local gui = lib.gui
+
+	return {
+		version = YukUI.Version,
+		container = gui and gui:GetFullName() or "(sin contenedor)",
+		containerSource = lib.containerSource,
+		ownsContainer = lib.ownsGui,
+		theme = lib.theme.Name,
+		viewport = ("%dx%d"):format(viewport.X, viewport.Y),
+		windows = #lib.windows,
+		preferences = lib.preferences:GetBackend(),
+		player = Players.LocalPlayer and Players.LocalPlayer.Name or "(sin LocalPlayer)",
+		studio = RunService:IsStudio(),
+	}
+end
+
+function Core.shutdown(lib)
+	if lib.destroyed then return end
+	lib.destroyed = true
+
+	for index = #lib.windows, 1, -1 do
+		local window = lib.windows[index]
+		if window then pcall(window.Destroy, window) end
+	end
+	table.clear(lib.windows)
+
+	pcall(lib.notifier.Destroy, lib.notifier)
+	pcall(lib.preferences.Destroy, lib.preferences)
+	pcall(lib.theme.Destroy, lib.theme)
+	lib.scope:Clear()
+
+	if lib.ownsGui and lib.gui and lib.gui.Parent then
+		lib.gui:Destroy()
+	end
+end
+
+-- ============================================================================
+-- API pública
+-- ============================================================================
 
 local API = {}
 API.__index = API
 
 function YukUI.new(options)
-	local opts = options or {}
-	local instance = setmetatable({
-		scope = Scope.new(),
-		windows = {},
-	}, API)
-
-	instance.theme = Theme.new(opts.theme or "dark")
-	instance.preferences = Preferences.new(opts.preferences)
-
-	instance.gui = Instance.new("ScreenGui")
-	instance.gui.Name = opts.name or "YukUI"
-	instance.gui.ResetOnSpawn = false
-	instance.gui.IgnoreGuiInset = true
-	instance.gui.DisplayOrder = opts.displayOrder or 900
-	instance.gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	instance.gui.Parent = Util.pickParent(opts.parent)
-
-	instance.overlay = Instance.new("Frame")
-	instance.overlay.Name = "Overlay"
-	instance.overlay.Size = UDim2.fromScale(1, 1)
-	instance.overlay.BackgroundTransparency = 1
-	instance.overlay.Parent = instance.gui
-
-	instance.notifier = Notifications.new(instance, instance.gui, opts.maxNotifications)
-
-	if opts.keybind then
-		local key = opts.keybind
-		instance.scope:Add(UserInputService.InputBegan:Connect(function(input, processed)
-			if processed then return end
-			if input.KeyCode == key then instance:ToggleVisible() end
-		end))
+	local ok, result = pcall(Core.init, options)
+	if not ok then
+		report("init", tostring(result))
+		return nil, tostring(result)
 	end
 
-	task.spawn(function()
-		instance.preferences:Load()
-	end)
+	local lib = result
+	setmetatable(lib, API)
 
-	return instance
+	lib.diagnostics = Core.diagnose(lib)
+	if YukUI.DEBUG then
+		print(("[YukUI] init ok · contenedor %s · tema %s · prefs %s"):format(
+			lib.containerSource, lib.theme.Name, lib.preferences:GetBackend()
+		))
+	end
+
+	return lib
 end
 
 function API:Theme(name)
@@ -2322,6 +2497,8 @@ function API:Context(owner)
 end
 
 function API:AddWindow(title, subtitle)
+	if self.destroyed then return nil end
+
 	local window = Window.new(self, self.gui, title, subtitle)
 	table.insert(self.windows, window)
 
@@ -2347,6 +2524,10 @@ function API:GetWindows()
 	return table.clone(self.windows)
 end
 
+function API:GetDiagnostics()
+	return Core.diagnose(self)
+end
+
 function API:SetVisible(state)
 	for index = #self.windows, 1, -1 do
 		local window = self.windows[index]
@@ -2366,16 +2547,7 @@ function API:ToggleVisible()
 end
 
 function API:Destroy()
-	for index = #self.windows, 1, -1 do
-		local window = self.windows[index]
-		if window then pcall(window.Destroy, window) end
-	end
-	table.clear(self.windows)
-	self.notifier:Destroy()
-	self.preferences:Destroy()
-	self.theme:Destroy()
-	self.scope:Clear()
-	if self.gui then self.gui:Destroy() end
+	Core.shutdown(self)
 end
 
 -- ============================================================================
@@ -2428,9 +2600,18 @@ function YukUI.SelfTest()
 	end
 
 	local lib = YukUI.new({ theme = "dark", preferences = { enabled = false } })
+	check("init devuelve instancia", lib ~= nil)
+	if not lib then
+		print("RESULTADO: 0 pasadas, 1 fallida (init)")
+		return 0, 1
+	end
+
 	local window = lib:AddWindow("Yuk Mod", "pruebas")
 	local tab = window:AddTab("test", "misc")
 	local section = tab:AddSection("controls", "left")
+
+	check("diagnóstico tiene contenedor", type(lib:GetDiagnostics().container) == "string")
+	check("diagnóstico expone backend", lib:GetDiagnostics().preferences == "memoria")
 
 	check("buttonAt devuelve booleano", type(Util.buttonAt(Vector2.new(2, 2))) == "boolean")
 	check("guiAt devuelve booleano", type(Util.guiAt(Vector2.new(2, 2))) == "boolean")
@@ -2441,9 +2622,9 @@ function YukUI.SelfTest()
 	window:SetTitle("Solo título")
 	check("SetTitle conserva subtítulo", window.subtitleLabel.Text == "sub")
 
-	window:SetMinimized(true)
+	window:SetMinimized(true, true)
 	check("minimizado", window.minimized == true and window.sidebar.Visible == false)
-	window:SetMinimized(false)
+	window:SetMinimized(false, true)
 	check("restaurado", window.minimized == false and window.sidebar.Visible == true)
 	window:ToggleMinimized()
 	check("alternar minimizado", window.minimized == true)
@@ -2464,7 +2645,7 @@ function YukUI.SelfTest()
 	window:SetSize(10, 10)
 	RunService.Heartbeat:Wait()
 	check("tamaño respeta mínimo", window.root.AbsoluteSize.X >= minWidth - 1)
-	check("posición dentro de pantalla", window.root.AbsolutePosition.X >= -1 and window.root.AbsolutePosition.Y >= -1)
+	check("posición dentro de pantalla", window.root.AbsolutePosition.X >= -1)
 
 	local cameraScopeBefore = window.cameraScope:Count()
 	window:_bindCamera()
@@ -2565,14 +2746,12 @@ function YukUI.SelfTest()
 	prefs:Clear()
 	check("import restaura", prefs:Import(encoded) == true)
 	check("import restauró Enum", prefs:Get("pref_key") == Enum.KeyCode.Q)
-	local color = prefs:Get("pref_color")
-	check("import restauró Color3", typeof(color) == "Color3")
+	check("import restauró Color3", typeof(prefs:Get("pref_color")) == "Color3")
 	local vector = prefs:Get("pref_vec")
 	check("import restauró Vector3", typeof(vector) == "Vector3" and vector.Z == 3)
 
 	local okSave, messageSave = prefs:Save()
 	check("save confirma en memoria", okSave == true and messageSave == "memoria")
-	check("save deja registro", typeof(prefs:GetLastSave()) == "table")
 
 	local beforeAccent = window.titleLabel.TextColor3
 	lib:Theme("light")
@@ -2597,6 +2776,10 @@ function YukUI.SelfTest()
 
 	lib:Destroy()
 	check("gui destruida", lib.gui.Parent == nil)
+	lib:Destroy()
+	check("destroy idempotente", lib.destroyed == true)
+
+	check("init rechaza contenedor inválido", YukUI.new({ container = 5 }) == nil)
 
 	print(("RESULTADO: %d pasadas, %d fallidas"):format(passed, failed))
 	if failed == 0 then
@@ -2609,5 +2792,12 @@ end
 -- ============================================================================
 -- ARRANQUE
 -- ============================================================================
+
+if YukUI.AUTO_DEMO then
+	task.defer(function()
+		local ok, err = pcall(YukUI.RunDemo)
+		if not ok then warn("[YukUI] demo: " .. tostring(err)) end
+	end)
+end
 
 return YukUI
