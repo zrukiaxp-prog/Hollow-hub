@@ -1,0 +1,1 @@
+-- Marcador: persistencia de preferencias en una experiencia propia.
