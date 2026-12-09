@@ -1,7 +1,7 @@
--- PEAK UI v2.1.0 | Independent Roblox UI library
+-- PEAK UI v2.1.1 | Independent Roblox UI library
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
-local Lib = {Version = "2.1.0", _windows = {}, _theme = "dark"}
+local Lib = {Version = "2.1.1", _windows = {}, _theme = "dark"}
 local palette = {
     bg = Color3.fromRGB(12, 17, 26), panel = Color3.fromRGB(22, 30, 44),
     field = Color3.fromRGB(32, 43, 59), text = Color3.fromRGB(238, 241, 247),
@@ -46,7 +46,9 @@ end
 local function getParent()
     local player = Players.LocalPlayer
     assert(player, "PEAK UI must run on a Roblox client")
-    return player:WaitForChild("PlayerGui")
+    local parent = player:WaitForChild("PlayerGui", 10)
+    assert(parent, "PEAK UI: PlayerGui not available after 10 seconds")
+    return parent
 end
 local function scroll(parent, size, position)
     local obj = new("ScrollingFrame", {Size=size,Position=position or UDim2.new(),BackgroundTransparency=1,BorderSizePixel=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=3,ScrollBarImageColor3=palette.muted},parent)
@@ -263,7 +265,7 @@ local function makeSection(win, tab, title, side)
     return section
 end
 function Lib:AddWindow(title, subtitle)
-    local gui=new("ScreenGui",{Name="PEAK_UI",ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=15},getParent())
+    local gui=new("ScreenGui",{Name="PEAK_UI",Enabled=true,ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=15},getParent())
     local root=rounded(new("Frame",{Size=UDim2.new(0.92,0,0.86,0),Position=UDim2.fromScale(0.5,0.5),AnchorPoint=Vector2.new(0.5,0.5),BackgroundColor3=palette.bg,BorderSizePixel=0},gui),12)
     new("UISizeConstraint",{MaxSize=Vector2.new(920,620)},root)
     new("UIStroke", {Color=palette.line,Thickness=1}, root)
