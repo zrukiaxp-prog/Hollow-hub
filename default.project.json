@@ -1,0 +1,18 @@
+{
+  "name": "Hollow-hub",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "YukUI": { "$path": "src/YukUI" },
+      "YukTests": { "$path": "tests" }
+    },
+    "ServerScriptService": {
+      "YukUIPrefsServer": { "$path": "src/YukUIPrefsServer.server.luau" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "YukDemo": { "$path": "examples/Demo.client.luau" }
+      }
+    }
+  }
+}
